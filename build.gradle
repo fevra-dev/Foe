@@ -57,6 +57,15 @@ tasks.register('generateWeaknessTable', JavaExec) {
 	workingDir = projectDir
 }
 
+// Dev only (portrait framing plan, Task 2): redraws a ::foegallery run from the meshes it saved, with no client.
+// ./gradlew galleryOffline --args="build/foe-gallery build/foe-gallery-offline"
+tasks.register('galleryOffline', JavaExec) {
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.foe.PortraitGalleryOffline'
+	workingDir = projectDir
+	systemProperty 'java.awt.headless', 'true'
+}
+
 tasks.register('shadowJar', Jar) {
 	dependsOn configurations.testRuntimeClasspath
 	manifest {
