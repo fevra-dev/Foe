@@ -230,6 +230,56 @@ public class PortraitTest
 		assertEquals("grey: " + Integer.toHexString(c), c >> 16 & 255, c & 255);
 	}
 
+	/**
+	 * Spec addendum 23: the operator's gallery showed black and solid slabs (the Moons, the Bee Swarm, Branda, the
+	 * grey-green slab under the warband): see-through faces drawn solid. A red chathead square, and in front of it
+	 * (z -100) a blue one the same size, 200 of 255 see-through: the red shows through, tinted blue.
+	 */
+	@Test
+	public void aSeeThroughFaceLetsWhatIsBehindItShow()
+	{
+		Portrait.Mesh m = new Portrait.Mesh(
+			new float[]{-50, 50, 50, -50, -50, 50, 50, -50}, new float[]{-100, -100, 0, 0, -100, -100, 0, 0},
+			new float[]{0, 0, 0, 0, -100, -100, -100, -100},
+			new int[]{0, 0, 4, 4}, new int[]{1, 2, 5, 6}, new int[]{2, 3, 6, 7},
+			new int[]{RED, RED, BLUE, BLUE}, new int[]{-1, -1, -1, -1}, null,
+			new byte[]{0, 0, (byte) 200, (byte) 200}, 4, true);
+		int c = Portrait.render(m, 32).getRGB(16, 16);
+		assertEquals("solid where the red is", 255, c >>> 24);
+		assertTrue("the red shows through: " + Integer.toHexString(c), (c >> 16 & 255) > (c & 255));
+		assertTrue("tinted by the blue: " + Integer.toHexString(c), (c & 255) > 20);
+	}
+
+	/** A face alone is as see-through as its transparency says: 200 of 255 leaves about 55 of opacity. */
+	@Test
+	public void aFaceAloneIsAsSeeThroughAsItsTransparency()
+	{
+		Portrait.Mesh m = new Portrait.Mesh(new float[]{-50, 50, 50, -50}, new float[]{-100, -100, 0, 0}, new float[4],
+			new int[]{0, 0}, new int[]{1, 2}, new int[]{2, 3}, new int[]{RED, RED}, new int[]{-1, -1}, null,
+			new byte[]{(byte) 200, (byte) 200}, 2, true);
+		int alpha = Portrait.render(m, 32).getRGB(16, 16) >>> 24;
+		assertTrue("about 55 of 255: " + alpha, alpha > 40 && alpha < 70);
+	}
+
+	/**
+	 * {@code alpha} itself, not only through the render: the render shifts it left 24 places, which drops any bits
+	 * above the eighth, so a missing {@code & 255} (a negative byte for 128 to 255) cannot show in a picture.
+	 */
+	@Test
+	public void alphaIsTheTransparencyTurnedRound()
+	{
+		Portrait.Mesh m = new Portrait.Mesh(new float[3], new float[3], new float[3], new int[]{0, 0, 0, 0},
+			new int[]{1, 1, 1, 1}, new int[]{2, 2, 2, 2}, new int[]{RED, RED, RED, RED}, null, null,
+			new byte[]{0, 127, (byte) 200, (byte) 255}, 4, true);
+		assertEquals(255, Portrait.alpha(m, 0));
+		assertEquals(128, Portrait.alpha(m, 1));
+		assertEquals(55, Portrait.alpha(m, 2));
+		assertEquals(0, Portrait.alpha(m, 3));
+		Portrait.Mesh none = new Portrait.Mesh(new float[3], new float[3], new float[3], new int[]{0}, new int[]{1},
+			new int[]{2}, new int[]{RED}, null, null, null, 1, true);
+		assertEquals("no transparencies at all: solid", 255, Portrait.alpha(none, 0));
+	}
+
 	@Test
 	public void lightnessRunsBlackToWhite()
 	{

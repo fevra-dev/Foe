@@ -53,6 +53,8 @@ final class PortraitModels
 			copy(m.getFaceIndices1()), copy(m.getFaceIndices2()), copy(m.getFaceIndices3()),
 			copy(m.getFaceColors1()), copy(m.getFaceColors3()),
 			m.getFaceTextures() == null ? null : Arrays.copyOf(m.getFaceTextures(), m.getFaceTextures().length),
+			m.getFaceTransparencies() == null ? null
+				: Arrays.copyOf(m.getFaceTransparencies(), m.getFaceTransparencies().length),
 			m.getFaceCount(), head);
 	}
 

@@ -48,11 +48,22 @@ final class Portrait
 		final int[] colours3;
 		/** -1 for an untextured face; null when the model has no textures. */
 		final short[] textures;
+		/**
+		 * Per face, 0 (solid) to 255 (gone), as the game stores it; null when the model has none. Spec addendum 23
+		 * [assumed: the direction; the first gallery run shows it, since the Moons' black squares fade or don't].
+		 */
+		final byte[] transparencies;
 		final int faces;
 		final boolean head;
 
 		Mesh(float[] x, float[] y, float[] z, int[] a, int[] b, int[] c, int[] colours1, int[] colours3,
 			short[] textures, int faces, boolean head)
+		{
+			this(x, y, z, a, b, c, colours1, colours3, textures, null, faces, head);
+		}
+
+		Mesh(float[] x, float[] y, float[] z, int[] a, int[] b, int[] c, int[] colours1, int[] colours3,
+			short[] textures, byte[] transparencies, int faces, boolean head)
 		{
 			this.x = x;
 			this.y = y;
@@ -63,6 +74,7 @@ final class Portrait
 			this.colours1 = colours1;
 			this.colours3 = colours3;
 			this.textures = textures;
+			this.transparencies = transparencies;
 			this.faces = faces;
 			this.head = head;
 		}
@@ -261,7 +273,8 @@ final class Portrait
 				ys[k] = (int) Math.round(down[vs[k]] * scale + offY); // the client's y points down: head at the top
 			}
 			boolean textured = m.textures != null && m.textures[f] != -1;
-			g.setColor(new Color(textured ? grey(m.colours1[f]) : hslToRgb(m.colours1[f])));
+			int rgb = textured ? grey(m.colours1[f]) : hslToRgb(m.colours1[f]);
+			g.setColor(new Color(alpha(m, f) << 24 | rgb, true));
 			g.fillPolygon(xs, ys, 3);
 		}
 		g.dispose();
@@ -271,6 +284,12 @@ final class Portrait
 		o.drawImage(hi.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING), 0, 0, null);
 		o.dispose();
 		return out;
+	}
+
+	/** A face's opacity, 0 to 255: its transparency turned round (spec addendum 23). */
+	static int alpha(Mesh m, int f)
+	{
+		return m.transparencies == null ? 255 : 255 - (m.transparencies[f] & 255);
 	}
 
 	/** A textured face's colour holds only its light level, 0 to 127. */
