@@ -70,7 +70,7 @@ public class PortraitGalleryEndToEndTest
 			case SIDE:
 				return new float[]{60, 100, 400};
 			default:
-				return new float[]{400, 100, 300};
+				return new float[]{400, 100, 360};
 		}
 	}
 

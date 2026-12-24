@@ -1,6 +1,7 @@
 package com.foe;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -124,8 +125,9 @@ public class PortraitGalleryPlugin extends Plugin
 		Path dir = outputDirectory(filter);
 		log.info("gallery: {} definition ids ({}), filter \"{}\", writing to {}", ids.length,
 			listed != null && ids.length == listed.length ? "the cache's own list" : "fallback range", filter, dir);
-		PortraitGalleryRun run = new PortraitGalleryRun(ids, client::getNpcDefinition, this::loadMesh, filter, worker,
-			result -> finished(result, dir), log::info, System::nanoTime);
+		PortraitGalleryRun run = new PortraitGalleryRun(ids, client::getNpcDefinition,
+			id -> saved(dir, id, loadMesh(id)), filter, worker, result -> finished(result, dir), log::info,
+			System::nanoTime);
 		active = run;
 		chat("Foe gallery: started" + (filter.isEmpty() ? "" : " for \"" + filter + "\"") + ". Progress is in the log.");
 		BooleanSupplier tick = () -> tick(run);
@@ -163,6 +165,42 @@ public class PortraitGalleryPlugin extends Plugin
 	{
 		NPCComposition c = client.getNpcDefinition(id);
 		return c == null ? null : PortraitModels.load(client, c);
+	}
+
+	/**
+	 * Plan Task 2: hands the mesh on, and saves a copy to dir/meshes on the worker so that
+	 * {@code ./gradlew galleryOffline} can redraw the run with no client. Client thread.
+	 */
+	private Portrait.Mesh saved(Path dir, int id, Portrait.Mesh mesh)
+	{
+		ExecutorService w = worker; // read once: shutDown nulls it on another thread
+		if (mesh != null && w != null)
+		{
+			try
+			{
+				w.execute(() -> saveMesh(dir, id, mesh));
+			}
+			catch (RuntimeException e) // the worker refused it (shut down)
+			{
+				log.debug("gallery: mesh {} not saved", id, e);
+			}
+		}
+		return mesh;
+	}
+
+	/** On the worker. A failure is logged and the run goes on: the sheets do not depend on it. Static for the test. */
+	static void saveMesh(Path dir, int id, Portrait.Mesh mesh)
+	{
+		Path file = PortraitMeshFile.meshPath(dir, id);
+		try
+		{
+			Files.createDirectories(file.getParent());
+			PortraitMeshFile.write(file, mesh);
+		}
+		catch (IOException | RuntimeException e)
+		{
+			log.warn("gallery: could not save mesh {} to {}", id, file, e);
+		}
 	}
 
 	/** On the worker: lay out the sheets, write them, and say so. */

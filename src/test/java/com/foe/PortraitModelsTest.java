@@ -10,9 +10,11 @@ import net.runelite.api.Client;
 import net.runelite.api.Model;
 import net.runelite.api.ModelData;
 import net.runelite.api.NPCComposition;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -27,6 +29,8 @@ public class PortraitModelsTest
 	private final List<String> mergedCalls = new ArrayList<>();
 	private final Map<String, Object> comp = new HashMap<>();
 	private boolean modelLoaded = true;
+	/** What the fake lit model answers to getFaceTransparencies; the real one is null when no face has any. */
+	private byte[] faceTransparencies = {(byte) 200};
 
 	private static <T> T fake(Class<T> type, Map<String, Object> values)
 	{
@@ -52,6 +56,7 @@ public class PortraitModelsTest
 		v.put("getFaceColors1", new int[]{64});
 		v.put("getFaceColors3", new int[]{-1});
 		v.put("getFaceTextures", null);
+		v.put("getFaceTransparencies", faceTransparencies);
 		v.put("getFaceCount", 1);
 		return fake(Model.class, v);
 	}
@@ -118,6 +123,20 @@ public class PortraitModelsTest
 	{
 		assertTrue(PortraitModels.load(client(), composition(new int[]{5}, new int[]{6})).head);
 		assertFalse(PortraitModels.load(client(), composition(new int[0], new int[]{6})).head);
+	}
+
+	/**
+	 * Spec addendum 23: the see-through faces reach the mesh, as a copy (the render reads them on another thread),
+	 * and a model with none gives null, which {@link Portrait#alpha} reads as solid.
+	 */
+	@Test
+	public void transparenciesAreCopiedOffTheClient()
+	{
+		Portrait.Mesh m = PortraitModels.load(client(), composition(new int[]{5}, new int[]{6}));
+		assertArrayEquals(new byte[]{(byte) 200}, m.transparencies);
+		assertNotSame(faceTransparencies, m.transparencies);
+		faceTransparencies = null;
+		assertNull(PortraitModels.load(client(), composition(new int[]{5}, new int[]{6})).transparencies);
 	}
 
 	@Test

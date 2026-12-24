@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lint-gate.sh — pre-push quality + security gate (fevra-dev template, 2026-08-09)
-# harness-version: 8fdd67be0cd0
-# harness-base: 8fdd67be0cd0
+# harness-version: cb0535813be2
+# harness-base: cb0535813be2
 #
 # Drop into a project (TS/JS and/or Python) and wire as a git pre-push hook (see
 # README). ANY stage failure aborts the push.
@@ -131,6 +131,8 @@ harness_script() {
 BRANCH_GUARD_OUTCOME=""     # must be non-empty by the verdict block, or the gate fails
 GATE_PUSH_REFS=""           # capture contract for later consumers (ADR-0017 checker B)
 TRIVY_JSON=""               # trivy's JSON report, consumed by ADR-0017 checker A
+_GL_CONF=""; _GL_OUT=""     # gitleaks' temp files. Set here because the trap below reads them on
+                            # pushes that scan nothing (a deletion), where `set -u` killed it.
 
 # ONE EXIT trap for every temp file this gate creates. `trap ... EXIT` REPLACES any previous
 # EXIT trap rather than adding to it, so a second one installed later would silently stop the
