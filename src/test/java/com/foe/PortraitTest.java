@@ -37,6 +37,21 @@ public class PortraitTest
 		colours.add(colour);
 	}
 
+	/** Adds an axis-aligned rectangle in the z-y plane (x 0) as two triangles: a side-on panel. */
+	private static void sideRect(List<float[]> v, List<int[]> f, List<Integer> colours,
+		float z0, float y0, float z1, float y1, int colour)
+	{
+		int i = v.size();
+		v.add(new float[]{0, y0, z0});
+		v.add(new float[]{0, y0, z1});
+		v.add(new float[]{0, y1, z1});
+		v.add(new float[]{0, y1, z0});
+		f.add(new int[]{i, i + 1, i + 2});
+		f.add(new int[]{i, i + 2, i + 3});
+		colours.add(colour);
+		colours.add(colour);
+	}
+
 	/** Adds a triangle in the x-y plane (z 0). */
 	private static void tri(List<float[]> v, List<int[]> f, List<Integer> colours,
 		float[] p, float[] q, float[] r, int colour)
@@ -232,14 +247,14 @@ public class PortraitTest
 	/**
 	 * Addendum 22 (operator, in game: a black unicorn): the side crop was centred on the mean height of the front, which
 	 * on a tall animal falls between its head and its legs. It now starts at the top of the front, where the head is.
-	 * A horse 400 long: red head high at the front (y -300 to -200), blue legs low (-100 to 0), and a red body behind
+	 * A horse 400 long: red head high at the front (y -300 to -200), blue legs low (-90 to 0), and a red body behind
 	 * (it reaches into the front slab, so only the legs are the thing to keep out).
 	 */
 	@Test
 	public void theSideCropStartsAtTheTopOfTheFront()
 	{
 		Portrait.Mesh horse = new Portrait.Mesh(new float[12],
-			new float[]{-300, -300, -200, -200, -100, -100, 0, 0, -200, -200, -100, -100},
+			new float[]{-300, -300, -200, -200, -90, -90, 0, 0, -200, -200, -100, -100},
 			new float[]{-200, -100, -100, -200, -200, -100, -100, -200, -100, 200, 200, -100},
 			new int[]{0, 0, 4, 4, 8, 8}, new int[]{1, 2, 5, 6, 9, 10}, new int[]{2, 3, 6, 7, 10, 11},
 			new int[]{RED, RED, BLUE, BLUE, RED, RED}, new int[]{-1, -1, -1, -1, -1, -1}, null, 6, false);
@@ -482,6 +497,56 @@ public class PortraitTest
 		assertEquals("side within 15%", bare.side, dotted.side, bare.side * 0.15);
 		assertEquals("top within 15 units", bare.top, dotted.top, 15);
 		assertEquals("centre within 15 units", bare.left + bare.side / 2, dotted.left + dotted.side / 2, 15);
+	}
+
+	/** Operator: tribesmen, goblins and aviansies showed only a spear. A spear held forward is not the head. */
+	@Test
+	public void aSpearHeldForwardIsNotTheHead()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 300, 0, BLUE);    // body
+		sideRect(v, f, col, -200, -150, -100, -60, RED);  // head
+		sideRect(v, f, col, -500, -127, -100, -114, BLUE); // spear, 2 cells thick (a cell is 6.25): thinner fills none
+		Portrait.Mesh m = mesh(v, f, col);
+		assertEquals("precondition", Portrait.View.SIDE, Portrait.View.of(false, 0, 150, 800));
+		assertTrue("the head fills the frame: " + redPixels(Portrait.render(m, 60)),
+			redPixels(Portrait.render(m, 60)) > 400);
+	}
+
+	/** Operator: almost every dragon showed only a wing. A tall wing behind the head is not the head. */
+	@Test
+	public void aDragonsWingIsNotItsHead()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 500, 0, BLUE);    // body
+		sideRect(v, f, col, -250, -130, -100, -70, RED);  // head and snout
+		int i = v.size();                                   // wing: z -150..100 at the root, up to y -500 at z -50
+		v.add(new float[]{0, -100, -150});
+		v.add(new float[]{0, -100, 100});
+		v.add(new float[]{0, -500, -50});
+		f.add(new int[]{i, i + 1, i + 2});
+		col.add(BLUE);
+		Portrait.Mesh m = mesh(v, f, col);
+		assertEquals("precondition", Portrait.View.SIDE, Portrait.View.of(false, 0, 500, 750));
+		assertTrue("the head, not the wing: " + redPixels(Portrait.render(m, 60)),
+			redPixels(Portrait.render(m, 60)) > 400);
+	}
+
+	/** Operator: snakes were a sliver at the top of the frame. A long thin body's head is drawn large. */
+	@Test
+	public void aSnakesHeadIsDrawnLarge()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -400, -20, -340, 0, RED);  // head
+		sideRect(v, f, col, -340, -20, 400, 0, BLUE);  // body
+		assertTrue("the head is large: " + redPixels(Portrait.render(mesh(v, f, col), 60)),
+			redPixels(Portrait.render(mesh(v, f, col), 60)) > 600);
 	}
 
 	@Test

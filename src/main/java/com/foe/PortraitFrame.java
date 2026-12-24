@@ -207,6 +207,51 @@ final class PortraitFrame
 	}
 
 	/**
+	 * A body seen from the side, the front on the left (spec section 4): each column's run is its tallest filled
+	 * stretch; the head starts at the first column from the front whose run is HEAD_MIN of the median run, so a spear
+	 * or lance held forward (thin) is skipped, and a dragon's wing (behind the head) never sets the frame.
+	 */
+	static Square side(Outline o)
+	{
+		int[] runs = new int[o.cols];
+		int[] tops = new int[o.cols];
+		for (int c = 0; c < o.cols; c++)
+		{
+			int r = 0;
+			while (r < o.rows)
+			{
+				if (!o.filled[r][c])
+				{
+					r++;
+					continue;
+				}
+				int start = r;
+				while (r < o.rows && o.filled[r][c])
+				{
+					r++;
+				}
+				if (r - start > runs[c])
+				{
+					runs[c] = r - start;
+					tops[c] = start;
+				}
+			}
+		}
+		int front = headStart(runs);
+		List<Integer> band = band(runs, front);
+		double centre = 0;
+		int top = Integer.MAX_VALUE;
+		List<Integer> sizes = new ArrayList<>();
+		for (int c : band)
+		{
+			centre += c + 0.5;
+			top = Math.min(top, tops[c]);
+			sizes.add(runs[c]);
+		}
+		return around(o, o.x(centre / band.size()), o.y(top), median(sizes) * o.cell);
+	}
+
+	/**
 	 * The column at which the running count of filled cells reaches half: the body's centre line (G3: the median,
 	 * so a shield on one side does not pull it off the head). It always holds a filled cell: the count rises there.
 	 */

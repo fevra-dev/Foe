@@ -17,8 +17,6 @@ import java.util.List;
  */
 final class Portrait
 {
-	/** A body on all fours is seen from the side and cropped to a square over this share of its length, from the front. */
-	static final double FRONT = 0.3;
 	/**
 	 * A body is low (on all fours) only when its height is under this share of its length. Measured in game
 	 * (addendum 21): a lesser demon's wings and tail make it 5% longer than tall (0.95) though it stands, and a
@@ -105,7 +103,7 @@ final class Portrait
 		/** A body at least as tall as it is long: from the front, framed on its head. */
 		UPRIGHT,
 		/** Every other low body (height under {@link #LOW} of its length: rat, frog, bird, dragon): from the side,
-		 * cropped to the front (its head). */
+		 * framed on its head. */
 		SIDE,
 		/** Low, {@link #FLAT} and {@link #SQUARE} (a spider, a scorpion, a kraken): from above, whole. */
 		TOP;
@@ -240,31 +238,13 @@ final class Portrait
 		}
 		else if (view == View.SIDE)
 		{
-			square = sideCrop(m, drawable, e);
+			square = PortraitFrame.side(o);
 		}
 		else
 		{
 			square = PortraitFrame.whole(o);
 		}
 		return new Framing(view, drawable.toArray(new Integer[0]), across, down, depth, square);
-	}
-
-	/** Addendum 22's side crop, as a square. Task 6 replaces it with {@code PortraitFrame.side}. */
-	private static PortraitFrame.Square sideCrop(Mesh m, List<Integer> faces, double[] e)
-	{
-		double side = (e[5] - e[4]) * FRONT;
-		double top = Double.MAX_VALUE;
-		for (int f : faces)
-		{
-			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
-			{
-				if (m.z[v] <= e[4] + side)
-				{
-					top = Math.min(top, m.y[v]);
-				}
-			}
-		}
-		return new PortraitFrame.Square(e[4], top == Double.MAX_VALUE ? e[2] : top, side, false);
 	}
 
 	/** The portrait, {@code size} pixels square, or null when the mesh gets none. */
