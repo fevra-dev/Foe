@@ -638,6 +638,7 @@ public class PortraitTest
 		List<int[]> f = new ArrayList<>();
 		List<Integer> col = new ArrayList<>();
 		sideRect(v, f, col, -25, -200, 25, 0, BLUE);    // a body 200 tall, 50 deep
+		rect(v, f, col, -30, -200, 30, 0, BLUE);        // and 60 wide
 		sideRect(v, f, col, -300, -124, -25, -116, BLUE); // a spear: 325 long in all, past LOW
 		String said = Portrait.describe(mesh(v, f, col));
 		assertTrue(said, said.startsWith("UPRIGHT"));
@@ -650,21 +651,24 @@ public class PortraitTest
 	@Test
 	public void legsOutToTheSidesAreSeenFromAbove()
 	{
-		assertTrue(Portrait.describe(broad(4)), Portrait.describe(broad(4)).startsWith("TOP"));
-		assertTrue(Portrait.describe(broad(1)), Portrait.describe(broad(1)).startsWith("SIDE"));
+		assertTrue(Portrait.describe(broad(4, 200)), Portrait.describe(broad(4, 200)).startsWith("TOP"));
+		assertTrue(Portrait.describe(broad(1, 200)), Portrait.describe(broad(1, 200)).startsWith("SIDE"));
+		// a beast 160 high and 200 wide stands on its legs, however many a line along it crosses
+		assertTrue(Portrait.describe(broad(4, 100)), Portrait.describe(broad(4, 100)).startsWith("SIDE"));
 	}
 
-	/** 400 broad, 300 long and 160 high, too high for FLAT: a body with this many legs, or wings, out to each side. */
-	private static Portrait.Mesh broad(int legs)
+	/** 300 long and 160 high, too high for FLAT: a body with this many legs, or wings, out to x -reach and reach. */
+	private static Portrait.Mesh broad(int legs, float reach)
 	{
 		List<float[]> v = new ArrayList<>();
 		List<int[]> f = new ArrayList<>();
+		sideRect(v, f, new ArrayList<>(), -150, -160, 150, 0, RED); // its side, so there is something to see from there
 		float[][] parts = new float[legs + 1][];
 		parts[0] = new float[]{-40, -150, 40, 150};
 		for (int i = 0; i < legs; i++)
 		{
 			float z = -120 + i * 70;
-			parts[i + 1] = new float[]{-200, z, 200, z + 30};
+			parts[i + 1] = new float[]{-reach, z, reach, z + 30};
 		}
 		for (float[] p : parts)
 		{
@@ -729,6 +733,7 @@ public class PortraitTest
 		List<int[]> f = new ArrayList<>();
 		List<Integer> col = new ArrayList<>();
 		sideRect(v, f, col, -40, -200, 40, 0, BLUE);
+		rect(v, f, col, -30, -200, 30, 0, BLUE);
 		int weapon = v.size();
 		sideRect(v, f, col, -260, -140, 0, -60, BLUE);
 		for (int i = weapon; i < v.size(); i++)
@@ -762,6 +767,92 @@ public class PortraitTest
 		}
 		String said = Portrait.describe(mesh(v, f, col));
 		assertTrue(said, said.startsWith("TOP"));
+	}
+
+	/**
+	 * The saved gallery (spec revision G14): a Spiritual mage's hood was cut off, for his staff pulled the median column
+	 * off his head. The head is on the model's centre line, whatever a big shield or staff at one side weighs.
+	 */
+	@Test
+	public void aBigShieldAtOneSideDoesNotPullTheFrameOffTheHead()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -50, -300, 50, 0, BLUE);
+		rect(v, f, col, -30, -380, 30, -300, RED);
+		rect(v, f, col, 60, -250, 330, 0, BLUE); // the shield, more than half the filled cells
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals("the head's top", -380 - s.side * PortraitFrame.MARGIN, s.top, 8);
+		assertEquals("the head's centre", 0, s.left + s.side / 2, 8);
+	}
+
+	/**
+	 * The same revision: a Spiritual mage's hood is see-through (140), and he was framed from the shoulders. Where the
+	 * solid part has no head, the see-through part is it.
+	 */
+	@Test
+	public void aSeeThroughHoodIsTheHeadWhenThereIsNoOther()
+	{
+		PortraitFrame.Square s = Portrait.framing(topped(false)).square;
+		assertEquals("the hood's top", -400 - s.side * PortraitFrame.MARGIN, s.top, 6);
+	}
+
+	/** ...but a fire giant has a head under his see-through smoke, and the smoke does not push it down the frame. */
+	@Test
+	public void seeThroughSmokeOverAHeadDoesNotSetTheTop()
+	{
+		PortraitFrame.Square s = Portrait.framing(topped(true)).square;
+		assertEquals("the head's top", -340 - s.side * PortraitFrame.MARGIN, s.top, 6);
+	}
+
+	/** Wide shoulders over a narrower robe, a see-through 60 square on top, and between them a solid head or not. */
+	private static Portrait.Mesh topped(boolean head)
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -40, -220, 40, 0, BLUE);
+		rect(v, f, col, -90, -280, 90, -220, BLUE);
+		if (head)
+		{
+			rect(v, f, col, -30, -340, 30, -280, BLUE);
+		}
+		int solid = f.size();
+		rect(v, f, col, -30, -400, 30, head ? -340 : -280, RED);
+		Portrait.Mesh m = mesh(v, f, col);
+		byte[] t = new byte[m.faces];
+		java.util.Arrays.fill(t, solid, t.length, (byte) 140);
+		return new Portrait.Mesh(m.x, m.y, m.z, m.a, m.b, m.c, m.colours1, m.colours3, null, t, m.faces, false);
+	}
+
+	/**
+	 * The same revision: a bat or a body with its arms spread is far wider than it is tall, and mostly head, so 0.42
+	 * of its height was a nose, and its ears, off the centre line, were cut. 260 across the arms, 120 tall.
+	 */
+	@Test
+	public void aSpreadBodyIsFramedOnItsWholeHeight()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -30, -100, 30, 0, RED);
+		rect(v, f, col, -130, -40, 130, -30, BLUE);
+		rect(v, f, col, -30, -120, -15, -100, BLUE); // the ears
+		rect(v, f, col, 15, -120, 30, -100, BLUE);
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals("2.2 heads", 60 * PortraitFrame.SHOULDERS, s.side, 8);
+		assertTrue("the ears' tips, -120, are in the frame: " + s.top, s.top < -120);
+	}
+
+	/** Review of this branch: the debug line said a view for a model that got no portrait. */
+	@Test
+	public void aModelThatGetsNoPortraitIsNotSaidToHaveAView()
+	{
+		Portrait.Mesh edgeOn = new Portrait.Mesh(new float[3], new float[]{0, -300, -150}, new float[]{0, 0, 90},
+			new int[]{0}, new int[]{1}, new int[]{2}, new int[]{RED}, new int[]{-1}, null, 1, false);
+		assertNull(Portrait.render(edgeOn, 32));
+		assertTrue(Portrait.describe(edgeOn), Portrait.describe(edgeOn).startsWith("flat"));
 	}
 
 	@Test

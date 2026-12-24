@@ -699,3 +699,7 @@ review (`docs/research/2026-10-15-portrait-review.md`).
 - **UPRIGHT and SIDE:** head-and-shoulders crops on the head that was found.
 - **TOP:** only for flat, square bodies; every other low body is SIDE.
 - **Flat models:** no portrait.
+- **Built 2026-12-24**, on `feat/portrait-framing`, and changed by measurement while building: see "Revision while
+  building" in the framing spec for G8 to G14, the final constants and the monsters still wrong. In short: a head is
+  on the model's centre line, a standing body is seen from the front whatever it holds, legs out to the sides are seen
+  from above, and an invisible (250+ see-through) face is no part of the model.

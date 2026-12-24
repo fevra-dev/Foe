@@ -33,6 +33,13 @@ final class PortraitFrame
 	 * shows the whole monster (the Jungle horror, the black demon).
 	 */
 	static final double TALL_MIN = 0.25, TALL_MAX = 0.42;
+	/**
+	 * A body whose height is under SPREAD of its width (a bat, a dwarf with its arms out) is mostly head (G14): its
+	 * square may be SPREAD_MAX of its height, and starts at its top, for its ears are off the centre line.
+	 */
+	static final double SPREAD = 0.5, SPREAD_MAX = 1.5;
+	/** A top this many times as wide as the body's median run is its shoulders: see {@link #headless}. */
+	static final double HEADLESS = 1.15;
 	/** Seen from the side, the square is at least this share of the body's depth: a snout tapers to a point. */
 	static final double LONG_MIN = 1.1;
 	/** ...and a thin body's (a snake, a small bird) this share of its length, but no more than THIN_DEPTH depths. */
@@ -179,34 +186,14 @@ final class PortraitFrame
 	}
 
 	/**
-	 * An upright body (spec section 4, revisions G1 and G3): its centre line is the median column of the filled
-	 * cells; each row's run is the filled stretch across that line; the head starts at the first row whose run is
+	 * An upright body (spec section 4, revisions G1, G10 and G14): its centre line is {@link #centreColumn}; each
+	 * row's run is the filled stretch across that line; the head starts at the first row whose run is
 	 * HEAD_MIN of the median run, so a horn or spike above it (thin) and wingtips (off the line) are skipped.
 	 */
 	static Square upright(Outline o)
 	{
-		int c0 = medianColumn(o);
-		int[] runs = new int[o.rows];
 		double[] mids = new double[o.rows];
-		for (int r = 0; r < o.rows; r++)
-		{
-			if (!o.filled[r][c0])
-			{
-				continue;
-			}
-			int left = c0;
-			int right = c0;
-			while (left > 0 && o.filled[r][left - 1])
-			{
-				left--;
-			}
-			while (right < o.cols - 1 && o.filled[r][right + 1])
-			{
-				right++;
-			}
-			runs[r] = right - left + 1;
-			mids[r] = (left + right + 1) / 2.0;
-		}
+		int[] runs = centreRuns(o, mids);
 		int top = headStart(runs);
 		List<Integer> band = band(runs, top);
 		double centre = 0;
@@ -219,9 +206,11 @@ final class PortraitFrame
 		double[] t = trimmed(o);
 		double height = t[3] - t[1];
 		double head = median(sizes) * o.cell;
-		double side = size(head, TALL_MIN * height, TALL_MAX * height);
-		return new Square(o.x(centre / band.size()) - side / 2, o.y(top) - MARGIN * side, side,
-			SHOULDERS * head > TALL_MAX * height);
+		boolean spread = height < SPREAD * (t[2] - t[0]);
+		double most = (spread ? SPREAD_MAX : TALL_MAX) * height;
+		double side = size(head, TALL_MIN * height, most);
+		return new Square(o.x(centre / band.size()) - side / 2, (spread ? t[1] : o.y(top)) - MARGIN * side, side,
+			SHOULDERS * head > most);
 	}
 
 	/**
@@ -354,6 +343,78 @@ final class PortraitFrame
 			}
 		}
 		return runs;
+	}
+
+	/**
+	 * An upright outline that starts at its shoulders: somewhere in its first tenth it is HEADLESS times as wide as its
+	 * median run. A Spiritual mage without his see-through hood is; a fire giant without his smoke is not (G14).
+	 */
+	static boolean headless(Outline o)
+	{
+		int[] runs = centreRuns(o, new double[o.rows]);
+		List<Integer> all = new ArrayList<>();
+		for (int r : runs)
+		{
+			if (r > 0)
+			{
+				all.add(r);
+			}
+		}
+		int top = headStart(runs);
+		int widest = 0;
+		for (int r = top; r < o.rows && r <= top + o.rows / 10; r++)
+		{
+			widest = Math.max(widest, runs[r]);
+		}
+		return widest >= HEADLESS * median(all);
+	}
+
+	/** Each row's filled stretch across the centre line, and in mids its middle. */
+	private static int[] centreRuns(Outline o, double[] mids)
+	{
+		int c0 = centreColumn(o);
+		int[] runs = new int[o.rows];
+		for (int r = 0; r < o.rows; r++)
+		{
+			if (!o.filled[r][c0])
+			{
+				continue;
+			}
+			int left = c0;
+			int right = c0;
+			while (left > 0 && o.filled[r][left - 1])
+			{
+				left--;
+			}
+			while (right < o.cols - 1 && o.filled[r][right + 1])
+			{
+				right++;
+			}
+			runs[r] = right - left + 1;
+			mids[r] = (left + right + 1) / 2.0;
+		}
+		return runs;
+	}
+
+	/**
+	 * The column of x 0, the model's own centre line (G14: a staff or shield at one side pulls the median column off the
+	 * head), unless it holds under half the cells the median column does: a model set off to one side.
+	 */
+	private static int centreColumn(Outline o)
+	{
+		int median = medianColumn(o);
+		int zero = (int) Math.floor(-o.minX / o.cell);
+		return zero >= 0 && zero < o.cols && 2 * filledIn(o, zero) >= filledIn(o, median) ? zero : median;
+	}
+
+	private static int filledIn(Outline o, int col)
+	{
+		int n = 0;
+		for (int r = 0; r < o.rows; r++)
+		{
+			n += o.filled[r][col] ? 1 : 0;
+		}
+		return n;
 	}
 
 	/**

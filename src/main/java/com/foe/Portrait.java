@@ -47,17 +47,17 @@ final class Portrait
 	static final double BROAD = 0.7;
 	/**
 	 * Legs out to the sides: a line along the body crosses at least this many of them, on average, seen from above.
-	 * Over the saved gallery, kalphites, crabs, araxytes and spiders 2.2 to 3.2; birds, wyverns and frogs 1.0 to 1.9.
+	 * Over the saved gallery, kalphites, crabs, araxytes and spiders 2.06 to 3.2; birds, wyverns and frogs 1.0 to 1.9.
 	 */
 	static final double LEGS = 2.0;
 	/**
 	 * A face at least this see-through is hidden, like one marked -2. Over the saved gallery, 254 marks an invisible
-	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns) and everything meant to be seen is 240 or less.
+	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns); at 250 a face is 2% there.
 	 */
 	static final int GONE = 250;
 	/**
 	 * The solid faces alone frame a model when they cover at least this share of it: a dragon's body does (0.64 and up;
-	 * its wing membranes are see-through), a ghost's or an ice giant's solid scraps do not (0 to 0.10).
+	 * its wing membranes are see-through), a ghost's or an ice giant's solid scraps do not (0 to 0.23).
 	 */
 	static final double SOLID = 0.25;
 	private static final int SUPERSAMPLE = 4;
@@ -114,12 +114,14 @@ final class Portrait
 		CHATHEAD,
 		/** A compact body, no side much longer than another (a rock crab): from the front, whole. */
 		WHOLE,
-		/** A body at least as tall as it is long: from the front, framed on its head. */
+		/** A body at least {@link #LOW} times as tall as it is long, or that stands ({@link #STANDS}): from the front,
+		 * framed on its head. */
 		UPRIGHT,
 		/** Every other low body (height under {@link #LOW} of its length: rat, frog, bird, dragon): from the side,
 		 * framed on its head. */
 		SIDE,
-		/** Low, {@link #FLAT} and {@link #SQUARE} (a spider, a scorpion, a kraken): from above, whole. */
+		/** Low, and flat and square ({@link #FLAT}, {@link #SQUARE}) or with {@link #LEGS} out to its sides (a spider, a
+		 * scorpion, a kalphite): from above, whole. */
 		TOP;
 
 		static View of(boolean head, double width, double height, double length)
@@ -147,18 +149,18 @@ final class Portrait
 	}
 
 	/**
-	 * The view for this model. A low body that stands {@link #STANDS} times as tall as it is long where it is thick, on its
-	 * centre line, is upright after all: a tribesman's spear, held forward, made it long (spec revision G11). A low, broad one with
-	 * {@link #LEGS} out to its sides is seen from above: from the side it is a tangle of forelegs (G12).
+	 * The view for this model. A low body that stands {@link #STANDS} times as tall as it is long where it is
+	 * thick, on its centre line, is upright after all: a tribesman's spear, held forward, made it long (spec revision
+	 * G11). A low, broad one with {@link #LEGS} out to its sides is seen from above: from the side it is a
+	 * tangle of forelegs (G12).
 	 */
-	private static View view(Mesh m, double[] e)
+	private static View view(Mesh m, double[] e, List<Integer> faces)
 	{
 		View view = View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]);
 		if (view != View.SIDE && view != View.TOP)
 		{
 			return view;
 		}
-		List<Integer> faces = drawable(m);
 		if (e[3] - e[2] < BROAD * (e[1] - e[0]))
 		{
 			PortraitFrame.Outline above = PortraitFrame.outline(m.x, m.z, m.a, m.b, m.c, faces);
@@ -228,11 +230,8 @@ final class Portrait
 		{
 			return "no drawable face";
 		}
-		if (e[3] - e[2] <= 0)
-		{
-			return "flat (width " + Math.round(e[1] - e[0]) + ", height 0, length " + Math.round(e[5] - e[4]) + ")";
-		}
-		return view(m, e) + " (width " + Math.round(e[1] - e[0])
+		Framing fr = framing(m);
+		return (fr == null ? "flat" : fr.view) + " (width " + Math.round(e[1] - e[0])
 			+ ", height " + Math.round(e[3] - e[2]) + ", length " + Math.round(e[5] - e[4]) + ")";
 	}
 
@@ -300,7 +299,7 @@ final class Portrait
 		}
 		// The view (addenda 19 and 20). From the side the screen's horizontal is the model's z and the depth its x;
 		// from above the screen's vertical is z (the front, smaller z, at the top) and the depth is y.
-		View view = view(m, e);
+		View view = view(m, e, drawable);
 		float[] across = view == View.SIDE ? m.z : m.x;
 		float[] down = view == View.TOP ? m.z : m.y;
 		float[] depth = view == View.SIDE ? m.x : view == View.TOP ? m.y : m.z;
@@ -310,7 +309,8 @@ final class Portrait
 			return null;
 		}
 		PortraitFrame.Outline body = PortraitFrame.outline(across, down, m.a, m.b, m.c, solid);
-		if (body != null && body.area() >= SOLID * o.area())
+		if (body != null && body.area() >= SOLID * o.area()
+			&& !(view == View.UPRIGHT && PortraitFrame.headless(body)))
 		{
 			o = body;
 		}

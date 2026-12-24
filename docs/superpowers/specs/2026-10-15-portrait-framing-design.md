@@ -256,11 +256,42 @@ rather than argued. They supersede the sections above where they differ.
   - *With it.* Legs (G12) are counted before G11, so the Kalphite Worker is seen from above again, and
     `LEGS = 2.0` takes in The Whisperer. `THIN_LENGTH` is 0.3: vultures, rats and gryphons get their eyes in.
 
+- **G14: what the reference cells and the review showed.** (After G13.)
+  - *Centre column.* UPRIGHT scans down the model's own centre line (x 0), not the median column, which a staff or a
+    shield pulls off the head. The median stays as the fallback for a model set off to one side. Supersedes G3.
+  - *Spread bodies.* A body whose height is under half its width (bats, the Experiment 1274, pheasants) is mostly
+    head: its square may be 1.5 of its height, from its very top (`SPREAD`, `SPREAD_MAX`).
+  - *Headless.* The Spiritual mages' hoods are see-through, so G9 framed them from the shoulders. A solid part that is
+    1.15 times its median run in its first tenth (`HEADLESS`) has lost its head, and every drawn face frames. Fire
+    giants and Branda, with a solid head under see-through smoke, keep theirs. A plain "under 15% see-through"
+    rule was tried first and put the smoke in the frame instead of the face.
+  - *The debug line* says `flat` for any model that gets no portrait, and is built on the worker, not the client thread.
+
+### Tuning result (2026-12-24, offline over 1,988 meshes)
+
+| Constant | Value | Constant | Value |
+|---|---|---|---|
+| `HEAD_MIN` | 0.2 | `STANDS` | 1.25 |
+| `SHOULDERS` | 2.2 | `CENTRE` | 0.1 |
+| `MARGIN` | 0.1 | `BROAD` | 0.7 |
+| `TALL_MIN`, `TALL_MAX` | 0.25, 0.42 | `LEGS` | 2.0 |
+| `SPREAD`, `SPREAD_MAX` | 0.5, 1.5 | `FLAT`, `SQUARE` | 0.32, 0.85 |
+| `LONG_MIN`, `BROW` | 1.1, 0.5 | `GONE`, `SOLID` | 250, 0.25 |
+| `THIN_LENGTH`, `THIN_DEPTH` | 0.3, 3 | `HEADLESS` | 1.15 |
+
+Views, with frames cut to their limit in brackets: CHATHEAD 522 (0), WHOLE 59 (0), UPRIGHT 1029 (179), SIDE 300 (14),
+TOP 73 (0), not drawn 5. There is no better/same/worse count: the cells were judged by eye in groups, all 300 SIDE
+cells, three of the UPRIGHT sheets and the flagged ids, not one by one.
+
+**Cost** (the reviewer's measurement, before G14): a render is a median 6.7 ms, p95 24 ms, against 2.7 and 7.5 before
+this branch. It runs once per monster, on the worker.
+
 ### Still wrong, by id (2026-12-24, judged by eye on the offline sheets)
 
-- **Worse than before this pass:** K'ril Tsutsaroth 3129 (his blade crosses the centre line), The Mimic 7979, Doom of
-  Mokhaiotl 14707, Cave kraken 492 and Sea Troll Queen 4315.
+- **Worse than before this pass:** K'ril Tsutsaroth 3129 (his blade crosses the centre line), Doom of Mokhaiotl 14707,
+  Cave kraken 492, Sea Troll Queen 4315, Bat 2827 (too close), Dusk 7849 and the flying Kalphite Queen 965.
 - **Still not a face:** Hobgoblin Champion 3354 (blades over his head), Narwhal 15202 (the tusk), Fire elemental 1365
-  (only sparks when unposed), Mutated and Warped Tortoise 12465/12490, Colossal Hydra 10402, Dawn 7850, Dusk 7849,
-  the Hunllefs 9021/9035, Confusion beast 1067, Kurask 410, Brawler 1734, Sanguidae 16223, Pit Scorpion 3026.
-- **Too close:** Bird 5240, Giant frog 477, Shark 1830.
+  (only sparks when unposed), Mutated and Warped Tortoise 12465/12490, Colossal Hydra 10402, Dawn 7850, the Hunllefs
+  9021/9035, Confusion beast 1067, Kurask 410, Brawler 1734, Sanguidae 16223, Pit Scorpion 3026, Barrelchest 600.
+- **Too close, or cut:** Bird 5240, Giant frog 477, Shark 1830, Commander Zilyana 2205 (her hair).
+- **Out of scope, unchanged in kind:** the unposed "ribbon" bosses (cause 6).
