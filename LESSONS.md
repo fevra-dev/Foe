@@ -22,8 +22,12 @@ them in a minute or two, without the game:
 
     ./gradlew galleryOffline --args="build/foe-gallery build/foe-gallery-offline"
 
-After each rule change we redrew everything, listed the pictures that had changed, and looked at those beside the old
-ones. Zilyana and the Drakes are still wrong, but we know it, and they are on a list in
+After each rule change we redrew everything into a new folder, listed the pictures that had changed, and looked at those
+beside the old ones. This does the listing and draws them side by side:
+
+    uv run --with pillow python docs/research/portrait-framing/compare.py OLD_FOLDER NEW_FOLDER changed.png
+
+Zilyana and the Drakes are still wrong, but we know it, and they are on a list in
 `docs/superpowers/specs/2026-10-15-portrait-framing-design.md`.
 
 **What to do next time.**
