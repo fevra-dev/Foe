@@ -232,3 +232,28 @@ rather than argued. They supersede the sections above where they differ.
     and left the Cave slime 480 with no portrait.
   - *Measured.* Of 628 models that mix the two, the see-through bodies score 0.00 to 0.23 and the dragons 0.64
     and up, since a dragon's wing membranes are see-through.
+- **G10: a head-and-shoulders frame stays within a share of the body.**
+  - *Problem.* Task 5's frame showed the whole Jungle horror, a robed mage and the horned demons (their "head" is as
+    wide as the body or the horns), and only the Spinolyp's spike. Task 6's band ended on the tip of a tapering snout.
+  - *UPRIGHT.* The square is 0.25 to 0.42 of the height (`TALL_MIN`, `TALL_MAX`).
+  - *SIDE.* The square is at least 1.1 body depths (`LONG_MIN`), and a thin body's at least a fifth of its length
+    (`THIN_LENGTH`), up to three depths (`THIN_DEPTH`). It starts just ahead of the snout instead of being centred on
+    it, and its top is the highest point of its front half (`BROW`), at most half a square above the snout.
+- **G11: a body that stands is seen from the front, whatever it holds.** Its length is measured where it is thick
+  (`bodyLength`), and a body at least 1.25 times as tall as that (`STANDS`) is UPRIGHT. A spear or club held forward
+  had put tribesmen, goblins, a Khazard trooper and a zombie pirate in SIDE.
+- **G12: legs out to the sides are seen from above.** From the side, araxytes, kalphites and crabs are a tangle of
+  forelegs, and no height or length ratio separates them from wyverns. A line along the body, seen from above, crosses
+  2.2 to 3.2 separate stretches on average for them, and 1.0 to 1.9 for birds, wyverns and frogs (`LEGS = 2.1`,
+  counted when the height is under 0.7 of the width, `BROAD`).
+
+### Still wrong, by id (2026-12-24, judged by eye on the offline sheets)
+
+- **Worse than before:** K'ril Tsutsaroth 3129 (his sword tip), Kalphite Worker 955 (from the front), The Whisperer
+  12204, The Mimic 7979 and Cave kraken 492.
+- **Still not a face:** Justiciar Zachariah 5977, Bree 2208 (a weapon held forward to one side), Hobgoblin Champion
+  3354 (blades over his head), Narwhal 15202 (the tusk), Fire elemental 1365 (it is only sparks when unposed).
+- **Too close:** Vulture 1267, Bird 5240, Giant frog 477.
+- **Next idea, not tried:** frame SIDE from the faces near the centre line only. A head is on it; a sword, a wing or
+  a foreleg is not. The measure (front tenth, mean distance from the centre over the half width) reads 0.82 for K'ril,
+  0.72 for the Justiciar and 0.78 for Bree, against 0.01 to 0.25 for dragons, birds and wyverns.

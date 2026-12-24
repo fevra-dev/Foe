@@ -124,8 +124,8 @@ public class PortraitTest
 	@Test
 	public void aPlainBodyIsFramedHeadAndShouldersFromTheTop()
 	{
-		// 100 wide, 400 tall: red to y -180, blue below. The head is as wide as the body, so the frame is a 220 square
-		// (spec addendum 23: 2.2 heads) from y -422 to -202: only red, red to the bottom edge, clear beyond the sides.
+		// 100 wide, 400 tall: red to y -180, blue below. The head is as wide as the body, so 2.2 heads (220) is cut to
+		// 0.42 of the height, a 168 square from y -417 to -249: only red, red to the bottom edge, clear beyond the sides.
 		Portrait.Mesh body = new Portrait.Mesh(new float[]{-50, 50, 50, -50, 50, -50},
 			new float[]{-400, -400, -180, -180, 0, 0}, new float[6],
 			new int[]{0, 0, 3, 3}, new int[]{1, 2, 2, 4}, new int[]{2, 3, 4, 5},
@@ -547,6 +547,154 @@ public class PortraitTest
 		sideRect(v, f, col, -340, -20, 400, 0, BLUE);  // body
 		assertTrue("the head is large: " + redPixels(Portrait.render(mesh(v, f, col), 60)),
 			redPixels(Portrait.render(mesh(v, f, col), 60)) > 600);
+	}
+
+	/**
+	 * The saved gallery (spec revision G10): a Jungle horror's or a robed mage's top is as wide as its body, and a
+	 * horned demon's as wide as its horns, so 2.2 heads showed the whole monster and a tiny face.
+	 */
+	@Test
+	public void aHeadAsWideAsTheBodyStillGetsACloseFrame()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -100, -400, 100, 0, RED);
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals(400 * PortraitFrame.TALL_MAX, s.side, 8);
+		assertTrue("said to be cut", s.clamped);
+	}
+
+	/** The same revision: Eldric, the Fire elemental and the Spinolyp framed on one small piece at the top. */
+	@Test
+	public void aSmallPieceOnTopIsNotFramedAlone()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -50, -340, 50, 0, BLUE);
+		rect(v, f, col, -10, -400, 10, -380, RED); // a 20 square floating over it: a fifth of the body's width
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals(400 * PortraitFrame.TALL_MIN, s.side, 8);
+	}
+
+	/** The same revision: a dragon's, bird's or rat's frame was its nostril or beak tip, for a snout tapers. */
+	@Test
+	public void aTaperingSnoutIsNotFramedAlone()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 300, 0, BLUE);
+		int i = v.size(); // a snout from the full height at z -100 to a point at z -260
+		v.add(new float[]{0, -100, -100});
+		v.add(new float[]{0, 0, -100});
+		v.add(new float[]{0, -50, -260});
+		f.add(new int[]{i, i + 1, i + 2});
+		col.add(RED);
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals("the body is 100 deep", 100 * PortraitFrame.LONG_MIN, s.side, 8);
+		// the snout counts from where it is a fifth of the body's depth, z -228: its thinner tip may be cut
+		assertEquals("just ahead of the snout, so the room goes to the head", -228 - s.side * PortraitFrame.MARGIN, s.left,
+			8);
+	}
+
+	/** The same revision: a gryphon's crown and a rat's brow rise behind the snout, and were cut off above it. */
+	@Test
+	public void aBrowBehindTheSnoutIsInTheFrame()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 300, 0, BLUE);
+		sideRect(v, f, col, -160, -140, -100, -60, BLUE); // the skull
+		sideRect(v, f, col, -200, -90, -160, -60, RED);   // the snout
+		PortraitFrame.Square s = Portrait.framing(mesh(v, f, col)).square;
+		assertTrue("the top of the skull, -140, is in the frame: " + s.top, s.top < -140);
+		assertTrue("and so is the snout: " + (s.top + s.side), s.top + s.side > -60);
+	}
+
+	/** ...but a wing that rises over the front of the head does not carry the frame up off it. */
+	@Test
+	public void aWingOverTheHeadDoesNotLiftTheFrameOffIt()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 500, 0, BLUE);
+		sideRect(v, f, col, -220, -130, -100, -70, RED);
+		sideRect(v, f, col, -205, -600, -190, -70, BLUE);
+		assertTrue(redPixels(Portrait.render(mesh(v, f, col), 60)) > 400);
+	}
+
+	/**
+	 * The same revision: tribesmen, goblins and aviansies hold a spear or club forward, which made them longer than
+	 * tall, and they were seen from the side, at the spear. A body's length is where it is thick.
+	 */
+	@Test
+	public void aStandingBodyWithASpearForwardIsSeenFromTheFront()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -25, -200, 25, 0, BLUE);    // a body 200 tall, 50 deep
+		sideRect(v, f, col, -300, -124, -25, -116, BLUE); // a spear: 325 long in all, past LOW
+		String said = Portrait.describe(mesh(v, f, col));
+		assertTrue(said, said.startsWith("UPRIGHT"));
+	}
+
+	/**
+	 * The same revision: from the side an araxyte, a kalphite or a crab is a tangle of forelegs. Legs out to both
+	 * sides, several along the body, are seen from above; a wyvern as low and broad, with one wing a side, is not.
+	 */
+	@Test
+	public void legsOutToTheSidesAreSeenFromAbove()
+	{
+		assertTrue(Portrait.describe(broad(4)), Portrait.describe(broad(4)).startsWith("TOP"));
+		assertTrue(Portrait.describe(broad(1)), Portrait.describe(broad(1)).startsWith("SIDE"));
+	}
+
+	/** 400 broad, 300 long and 160 high, too high for FLAT: a body with this many legs, or wings, out to each side. */
+	private static Portrait.Mesh broad(int legs)
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		float[][] parts = new float[legs + 1][];
+		parts[0] = new float[]{-40, -150, 40, 150};
+		for (int i = 0; i < legs; i++)
+		{
+			float z = -120 + i * 70;
+			parts[i + 1] = new float[]{-200, z, 200, z + 30};
+		}
+		for (float[] p : parts)
+		{
+			int i = v.size();
+			v.add(new float[]{p[0], -160, p[1]});
+			v.add(new float[]{p[2], -160, p[1]});
+			v.add(new float[]{p[2], 0, p[3]});
+			v.add(new float[]{p[0], 0, p[3]});
+			f.add(new int[]{i, i + 1, i + 2});
+			f.add(new int[]{i, i + 2, i + 3});
+		}
+		List<Integer> col = new ArrayList<>();
+		for (int i = 0; i < f.size(); i++)
+		{
+			col.add(RED);
+		}
+		return mesh(v, f, col);
+	}
+
+	/** The same revision: a small bird's or a snake's body is so thin that its frame was a beak. */
+	@Test
+	public void aThinBodyIsNotFramedOnItsBeak()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -20, 100, 0, BLUE);
+		sideRect(v, f, col, -110, -12, -100, -8, RED);
+		assertEquals("a fifth of the length", 210 * PortraitFrame.THIN_LENGTH, Portrait.framing(mesh(v, f, col)).square.side,
+			5);
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -24,14 +25,26 @@ final class PortraitFrame
 	static final double HEAD_MIN = 0.2;
 	/** Head and shoulders: the square is this many times the head's size across. */
 	static final double SHOULDERS = 2.2;
-	/** Space over the head, as a share of the square. */
+	/** Space over the head, and ahead of a snout seen from the side, as a share of the square. */
 	static final double MARGIN = 0.1;
+	/**
+	 * An upright body's square is this share of its height, at least and at most (spec revision G10). Under it, a
+	 * small piece on top is framed alone (the Spinolyp's spike); over it, a head as wide as the body, or as its horns,
+	 * shows the whole monster (the Jungle horror, the black demon).
+	 */
+	static final double TALL_MIN = 0.25, TALL_MAX = 0.42;
+	/** Seen from the side, the square is at least this share of the body's depth: a snout tapers to a point. */
+	static final double LONG_MIN = 1.1;
+	/** ...and a thin body's (a snake, a small bird) this share of its length, but no more than THIN_DEPTH depths. */
+	static final double THIN_LENGTH = 0.2, THIN_DEPTH = 3;
+	/** The front share of a side square whose highest point is the head's top: the brow, behind a low snout. */
+	static final double BROW = 0.5;
 
 	/** A square, in the view's projected model units. */
 	static final class Square
 	{
 		final double left, top, side;
-		/** True when a head-and-shoulders square came out larger than the whole body and was cut to it. */
+		/** True when a head-and-shoulders square came out larger than its body allows and was cut to it. */
 		final boolean clamped;
 
 		Square(double left, double top, double side, boolean clamped)
@@ -203,18 +216,115 @@ final class PortraitFrame
 			centre += mids[r];
 			sizes.add(runs[r]);
 		}
-		return around(o, o.x(centre / band.size()), o.y(top), median(sizes) * o.cell);
+		double[] t = trimmed(o);
+		double height = t[3] - t[1];
+		double head = median(sizes) * o.cell;
+		double side = size(head, TALL_MIN * height, TALL_MAX * height);
+		return new Square(o.x(centre / band.size()) - side / 2, o.y(top) - MARGIN * side, side,
+			SHOULDERS * head > TALL_MAX * height);
 	}
 
 	/**
 	 * A body seen from the side, the front on the left (spec section 4): each column's run is its tallest filled
 	 * stretch; the head starts at the first column from the front whose run is HEAD_MIN of the median run, so a spear
-	 * or lance held forward (thin) is skipped, and a dragon's wing (behind the head) never sets the frame.
+	 * or lance held forward (thin) is skipped. The square starts just ahead of it, so the room goes to the head, and its
+	 * top is the brow's; a wing over the brow lifts it at most half a square above the snout.
 	 */
 	static Square side(Outline o)
 	{
-		int[] runs = new int[o.cols];
 		int[] tops = new int[o.cols];
+		int[] runs = columnRuns(o, tops);
+		int front = headStart(runs);
+		List<Integer> sizes = new ArrayList<>();
+		for (int c : band(runs, front))
+		{
+			sizes.add(runs[c]);
+		}
+		double[] t = trimmed(o);
+		double most = Math.max(t[2] - t[0], t[3] - t[1]);
+		double head = median(sizes) * o.cell;
+		double depth = bulk(runs) * o.cell;
+		double least = Math.max(LONG_MIN * depth, Math.min(THIN_LENGTH * (t[2] - t[0]), THIN_DEPTH * depth));
+		double side = size(head, least, most);
+		int top = tops[front];
+		for (int c = front; c < o.cols && (c - front) * o.cell < BROW * side; c++)
+		{
+			top = runs[c] == 0 ? top : Math.min(top, tops[c]);
+		}
+		double y = Math.max(o.y(top) - MARGIN * side, o.y(tops[front]) - side / 2);
+		return new Square(o.x(front) - MARGIN * side, y, side, SHOULDERS * head > most);
+	}
+
+	/**
+	 * How long a body is where it is thick, from its side outline: from the first to the last column whose run is
+	 * HEAD_MIN of the {@link #bulk}. A spear held forward or a thin tail adds nothing.
+	 */
+	static double bodyLength(Outline o)
+	{
+		int[] runs = columnRuns(o, new int[o.cols]);
+		double min = HEAD_MIN * bulk(runs);
+		int first = 0;
+		int last = o.cols - 1;
+		while (runs[first] < min)
+		{
+			first++;
+		}
+		while (runs[last] < min)
+		{
+			last--;
+		}
+		return (last - first + 1) * o.cell;
+	}
+
+	/**
+	 * How many separate stretches a line along the body crosses, on average, in its outline from above: one through a
+	 * wing, several through a spider's legs. Lines that cross nothing do not count.
+	 */
+	static double stretches(Outline o)
+	{
+		int found = 0;
+		int lines = 0;
+		for (int c = 0; c < o.cols; c++)
+		{
+			int before = found;
+			for (int r = 0; r < o.rows; r++)
+			{
+				if (o.filled[r][c] && (r == 0 || !o.filled[r - 1][c]))
+				{
+					found++;
+				}
+			}
+			if (found > before)
+			{
+				lines++;
+			}
+		}
+		return (double) found / lines;
+	}
+
+	/** The run that half of the filled cells are in runs no longer than: the body's own, however long a thin part is. */
+	private static int bulk(int[] runs)
+	{
+		int[] sorted = runs.clone();
+		Arrays.sort(sorted);
+		long total = 0;
+		for (int r : sorted)
+		{
+			total += r;
+		}
+		long sum = 0;
+		int i = -1;
+		while (2 * sum < total)
+		{
+			sum += sorted[++i];
+		}
+		return i < 0 ? 0 : sorted[i];
+	}
+
+	/** Each column's tallest filled stretch, and in tops the row it starts at. */
+	private static int[] columnRuns(Outline o, int[] tops)
+	{
+		int[] runs = new int[o.cols];
 		for (int c = 0; c < o.cols; c++)
 		{
 			int r = 0;
@@ -237,18 +347,7 @@ final class PortraitFrame
 				}
 			}
 		}
-		int front = headStart(runs);
-		List<Integer> band = band(runs, front);
-		double centre = 0;
-		int top = Integer.MAX_VALUE;
-		List<Integer> sizes = new ArrayList<>();
-		for (int c : band)
-		{
-			centre += c + 0.5;
-			top = Math.min(top, tops[c]);
-			sizes.add(runs[c]);
-		}
-		return around(o, o.x(centre / band.size()), o.y(top), median(sizes) * o.cell);
+		return runs;
 	}
 
 	/**
@@ -322,18 +421,10 @@ final class PortraitFrame
 		return in;
 	}
 
-	/** Head and shoulders: SHOULDERS times the head, centred across on it, MARGIN of it above the head's top. */
-	private static Square around(Outline o, double centre, double top, double head)
+	/** The square's side: SHOULDERS times the head, but least to most. */
+	private static double size(double head, double least, double most)
 	{
-		double[] t = trimmed(o);
-		double most = Math.max(t[2] - t[0], t[3] - t[1]);
-		double side = SHOULDERS * head;
-		boolean clamped = side > most;
-		if (clamped)
-		{
-			side = most;
-		}
-		return new Square(centre - side / 2, top - MARGIN * side, side, clamped);
+		return Math.min(Math.max(SHOULDERS * head, least), most);
 	}
 
 	/** The upper median of a non-empty list. */

@@ -37,6 +37,18 @@ final class Portrait
 	/** ...and square (length at least this share of its width): legs spread all round, not wings or a long body. */
 	static final double SQUARE = 0.85;
 	/**
+	 * ...unless it is at least this many times as tall as it is long where it is thick ({@code bodyLength}): it stands,
+	 * and only a spear, a club or a tail made it long.
+	 */
+	static final double STANDS = 1.25;
+	/** A low body is broad, and its legs are counted, when its height is under this share of its width. */
+	static final double BROAD = 0.7;
+	/**
+	 * Legs out to the sides: a line along the body crosses at least this many of them, on average, seen from above.
+	 * Over the saved gallery, kalphites, crabs, araxytes and spiders 2.2 to 3.2; birds, wyverns and frogs 1.0 to 1.9.
+	 */
+	static final double LEGS = 2.1;
+	/**
 	 * A face at least this see-through is hidden, like one marked -2. Over the saved gallery, 254 marks an invisible
 	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns) and everything meant to be seen is 240 or less.
 	 */
@@ -132,6 +144,46 @@ final class Portrait
 	{
 	}
 
+	/**
+	 * The view for this model. A low body that stands {@link #STANDS} times as tall as it is long where it is thick is
+	 * upright after all: a tribesman's spear, held forward, made it long (spec revision G11). A low, broad one with
+	 * {@link #LEGS} out to its sides is seen from above: from the side it is a tangle of forelegs (G12).
+	 */
+	private static View view(Mesh m, double[] e)
+	{
+		View view = View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]);
+		if (view != View.SIDE && view != View.TOP)
+		{
+			return view;
+		}
+		List<Integer> faces = drawable(m);
+		PortraitFrame.Outline side = PortraitFrame.outline(m.z, m.y, m.a, m.b, m.c, faces);
+		if (side != null && e[3] - e[2] >= STANDS * PortraitFrame.bodyLength(side))
+		{
+			return View.UPRIGHT;
+		}
+		if (view == View.SIDE && e[3] - e[2] < BROAD * (e[1] - e[0]))
+		{
+			PortraitFrame.Outline above = PortraitFrame.outline(m.x, m.z, m.a, m.b, m.c, faces);
+			return above != null && PortraitFrame.stretches(above) >= LEGS ? View.TOP : view;
+		}
+		return view;
+	}
+
+	/** The faces the player can see. */
+	private static List<Integer> drawable(Mesh m)
+	{
+		List<Integer> faces = new ArrayList<>();
+		for (int f = 0; f < m.faces; f++)
+		{
+			if (!hidden(m, f))
+			{
+				faces.add(f);
+			}
+		}
+		return faces;
+	}
+
 	/** The view this model gets and its extents, for the debug log: what a new monster type was drawn as. */
 	static String describe(Mesh m)
 	{
@@ -144,7 +196,7 @@ final class Portrait
 		{
 			return "flat (width " + Math.round(e[1] - e[0]) + ", height 0, length " + Math.round(e[5] - e[4]) + ")";
 		}
-		return View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]) + " (width " + Math.round(e[1] - e[0])
+		return view(m, e) + " (width " + Math.round(e[1] - e[0])
 			+ ", height " + Math.round(e[3] - e[2]) + ", length " + Math.round(e[5] - e[4]) + ")";
 	}
 
@@ -201,15 +253,10 @@ final class Portrait
 		{
 			return null; // nothing drawn, or a ground decal with no height (the Shadow, the Suspicious water)
 		}
-		List<Integer> drawable = new ArrayList<>();
+		List<Integer> drawable = drawable(m);
 		List<Integer> solid = new ArrayList<>();
-		for (int f = 0; f < m.faces; f++)
+		for (int f : drawable)
 		{
-			if (hidden(m, f))
-			{
-				continue;
-			}
-			drawable.add(f);
 			if (alpha(m, f) == 255)
 			{
 				solid.add(f);
@@ -217,7 +264,7 @@ final class Portrait
 		}
 		// The view (addenda 19 and 20). From the side the screen's horizontal is the model's z and the depth its x;
 		// from above the screen's vertical is z (the front, smaller z, at the top) and the depth is y.
-		View view = View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]);
+		View view = view(m, e);
 		float[] across = view == View.SIDE ? m.z : m.x;
 		float[] down = view == View.TOP ? m.z : m.y;
 		float[] depth = view == View.SIDE ? m.x : view == View.TOP ? m.y : m.z;
