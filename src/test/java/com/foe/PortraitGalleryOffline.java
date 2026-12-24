@@ -80,9 +80,10 @@ public final class PortraitGalleryOffline
 		return s.append("not drawn ").append(missing.size()).toString();
 	}
 
-	/** 1 when the head-and-shoulders square was cut to the whole body (spec revision G7). Task 3 fills this in. */
+	/** 1 when the head-and-shoulders square was cut to the whole body (spec revision G7). */
 	private static int clamped(Portrait.Mesh mesh)
 	{
-		return 0;
+		Portrait.Framing fr = Portrait.framing(mesh);
+		return fr != null && fr.square.clamped ? 1 : 0;
 	}
 }

@@ -280,6 +280,81 @@ public class PortraitTest
 		assertEquals("no transparencies at all: solid", 255, Portrait.alpha(none, 0));
 	}
 
+	/**
+	 * Spec addendum 23: a see-through face is drawn, but does not frame. A blue slab twice the red square's size, in
+	 * front of it, 200 see-through: the frame is the red square's, exactly as without the slab.
+	 */
+	@Test
+	public void aSeeThroughSlabDoesNotMoveTheFrame()
+	{
+		Portrait.Mesh bare = square(RED, -1, true);
+		Portrait.Mesh slab = new Portrait.Mesh(
+			new float[]{-50, 50, 50, -50, -100, 100, 100, -100}, new float[]{-100, -100, 0, 0, -150, -150, 50, 50},
+			new float[]{0, 0, 0, 0, -100, -100, -100, -100},
+			new int[]{0, 0, 4, 4}, new int[]{1, 2, 5, 6}, new int[]{2, 3, 6, 7},
+			new int[]{RED, RED, BLUE, BLUE}, new int[]{-1, -1, -1, -1}, null,
+			new byte[]{0, 0, (byte) 200, (byte) 200}, 4, true);
+		PortraitFrame.Square a = Portrait.framing(bare).square;
+		PortraitFrame.Square b = Portrait.framing(slab).square;
+		assertEquals(a.left, b.left, 1e-9);
+		assertEquals(a.top, b.top, 1e-9);
+		assertEquals(a.side, b.side, 1e-9);
+	}
+
+	/**
+	 * Measured over the saved gallery (spec revision 2026-12-24): the Moons, Vardorvis, the Wardens and the skeletal
+	 * wyverns carry a box at transparency 254, which the player never sees. It neither frames nor picks the view: a
+	 * tall body inside a long invisible box is still seen from the front.
+	 */
+	@Test
+	public void anInvisibleBoxIsNoPartOfTheModel()
+	{
+		float[] x = {-50, 50, 50, -50, -400, 400, 400, -400};
+		float[] y = {-300, -300, 0, 0, -10, -10, 0, 0};
+		float[] z = {0, 0, 0, 0, -900, -900, 900, 900};
+		int[] a = {0, 0, 4, 4}, b = {1, 2, 5, 6}, c = {2, 3, 6, 7}, colours = {RED, RED, BLUE, BLUE};
+		Portrait.Mesh boxed = new Portrait.Mesh(x, y, z, a, b, c, colours, null, null,
+			new byte[]{0, 0, (byte) 254, (byte) 254}, 4, false);
+		assertEquals("UPRIGHT (width 100, height 300, length 0)", Portrait.describe(boxed));
+		Portrait.Mesh onlyBox = new Portrait.Mesh(x, y, z, a, b, c, colours, null, null,
+			new byte[]{(byte) 254, (byte) 254, (byte) 254, (byte) 254}, 4, false);
+		assertNull("nothing to see is no portrait, not an empty picture", Portrait.render(onlyBox, 32));
+	}
+
+	/**
+	 * Measured (same revision): a ghost, jelly or ice giant is a see-through body with a few solid scraps (eyes, a
+	 * belt). The scraps must not frame it. A 100 square see-through body with a 10 square solid scrap in one corner.
+	 */
+	@Test
+	public void aFewSolidScrapsDoNotFrameASeeThroughBody()
+	{
+		Portrait.Mesh ghost = new Portrait.Mesh(
+			new float[]{-50, 50, 50, -50, -50, -40, -40, -50}, new float[]{-100, -100, 0, 0, -100, -100, -90, -90},
+			new float[8], new int[]{0, 0, 4, 4}, new int[]{1, 2, 5, 6}, new int[]{2, 3, 6, 7},
+			new int[]{BLUE, BLUE, RED, RED}, null, null, new byte[]{100, 100, 0, 0}, 4, true);
+		assertEquals("the body's 100, not the scrap's 10", 100, Portrait.framing(ghost).square.side, 4);
+	}
+
+	/** Spec addendum 23: faces seen exactly edge-on fill nothing, so there is no portrait, not an empty picture. */
+	@Test
+	public void aModelSeenEdgeOnGetsNoPortrait()
+	{
+		Portrait.Mesh m = new Portrait.Mesh(new float[3], new float[]{0, -300, -150}, new float[]{0, 0, 90},
+			new int[]{0}, new int[]{1}, new int[]{2}, new int[]{RED}, new int[]{-1}, null, 1, false);
+		assertNull(Portrait.render(m, 32));
+	}
+
+	/** A model that is see-through all over (a ghost) still frames, on all its faces, and still draws. */
+	@Test
+	public void aWhollySeeThroughModelStillFrames()
+	{
+		Portrait.Mesh m = new Portrait.Mesh(new float[]{-50, 50, 50, -50}, new float[]{-100, -100, 0, 0}, new float[4],
+			new int[]{0, 0}, new int[]{1, 2}, new int[]{2, 3}, new int[]{RED, RED}, new int[]{-1, -1}, null,
+			new byte[]{(byte) 200, (byte) 200}, 2, true);
+		assertNotNull(Portrait.framing(m));
+		assertEquals(100, Portrait.framing(m).square.side, 4);
+	}
+
 	@Test
 	public void lightnessRunsBlackToWhite()
 	{

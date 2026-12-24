@@ -213,3 +213,22 @@ Two of the points above were wrong, and working through the plan's test meshes s
     are unreachable and are dropped.
   - *What it means.* The meaningful failure is a head-and-shoulders square larger than the whole body,
     which gets cut to it (*clamped*). G6's offline count reports clamped frames per view instead.
+
+## Revision while building (2026-12-24)
+
+Checkpoint A's in-game run (2026-10-16) saved 1,988 meshes, so these rules were measured over the whole corpus
+rather than argued. They supersede the sections above where they differ.
+
+- **The transparency direction is confirmed.** 0 is solid and larger is more see-through: the Moons, Vardorvis,
+  Sol Heredit and the warband show their faces where the "before" sheets have black or grey slabs.
+- **G8: a face at transparency 250 or more is hidden**, like one marked `-2`.
+  - *Measured.* 254 marks an invisible box on the Moons, Vardorvis, Sol Heredit, Branda, both Wardens, the skeletal
+    wyverns and the Doom of Mokhaiotl. It inflated the extents, so it also picked the wrong *view*.
+  - *Consequence.* The Enraged Blood Moon 13485 and the Olm's right claw 7553 are nothing but such a box. They get
+    no portrait instead of an empty picture.
+- **G9: solid faces frame only when they cover at least a quarter of the body** (`SOLID = 0.25`). Otherwise every
+  drawn face frames.
+  - *Problem.* "Opaque faces frame" put ghosts, jellies, ice giants and tormented souls on their few solid scraps,
+    and left the Cave slime 480 with no portrait.
+  - *Measured.* Of 628 models that mix the two, the see-through bodies score 0.00 to 0.23 and the dragons 0.64
+    and up, since a dragon's wing membranes are see-through.

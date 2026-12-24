@@ -237,7 +237,7 @@ public class PortraitGalleryTest
 	/** A single triangle whose corners span exactly width x height x length. */
 	static Portrait.Mesh box(float width, float height, float length, boolean head)
 	{
-		return new Portrait.Mesh(new float[]{0, width, width / 2}, new float[]{0, -height, -height / 2},
+		return new Portrait.Mesh(new float[]{0, width, width / 2}, new float[]{0, -height, 0},
 			new float[]{0, 0, length}, new int[]{0}, new int[]{1}, new int[]{2}, new int[]{0}, new int[]{-1}, null, 1,
 			head);
 	}

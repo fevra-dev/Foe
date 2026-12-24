@@ -4,7 +4,9 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * The portrait renderer (spec addendum 14): a flat software render of a lit model into a square image, with a
@@ -33,6 +35,16 @@ final class Portrait
 	 * front: a rock crab is 123 x 112 x 124, and no crop shows it (addendum 22).
 	 */
 	static final double COMPACT = 1.25;
+	/**
+	 * A face at least this see-through is hidden, like one marked -2. Over the saved gallery, 254 marks an invisible
+	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns) and everything meant to be seen is 240 or less.
+	 */
+	static final int GONE = 250;
+	/**
+	 * The solid faces alone frame a model when they cover at least this share of it: a dragon's body does (0.64 and up;
+	 * its wing membranes are see-through), a ghost's or an ice giant's solid scraps do not (0 to 0.10).
+	 */
+	static final double SOLID = 0.25;
 	private static final int SUPERSAMPLE = 4;
 	/** The client's default brightness [assumed: the middle of its 0.6 to 0.9 brightness steps]. */
 	private static final double GAMMA = 0.8;
@@ -49,8 +61,8 @@ final class Portrait
 		/** -1 for an untextured face; null when the model has no textures. */
 		final short[] textures;
 		/**
-		 * Per face, 0 (solid) to 255 (gone), as the game stores it; null when the model has none. Spec addendum 23
-		 * [assumed: the direction; the first gallery run shows it, since the Moons' black squares fade or don't].
+		 * Per face, 0 (solid) to 255 (gone), as the game stores it; null when the model has none. Spec addendum 23:
+		 * the direction is checked against the in-game gallery (2026-10-16), where the Moons' black squares fade.
 		 */
 		final byte[] transparencies;
 		final int faces;
@@ -139,7 +151,7 @@ final class Portrait
 		boolean any = false;
 		for (int f = 0; f < m.faces; f++)
 		{
-			if (m.colours3 != null && m.colours3[f] == -2)
+			if (hidden(m, f))
 			{
 				continue;
 			}
@@ -157,97 +169,128 @@ final class Portrait
 		return any ? e : null;
 	}
 
-	/** The portrait, {@code size} pixels square, or null when no face is drawable. */
-	static BufferedImage render(Mesh m, int size)
+	/** What {@link #render} draws: the view, its faces, their projection, and the square it shows. */
+	static final class Framing
 	{
-		Integer[] order = new Integer[m.faces];
-		int drawable = 0;
-		double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
-		double minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
-		for (int f = 0; f < m.faces; f++)
+		final View view;
+		final Integer[] faces;
+		final float[] across, down, depth;
+		final PortraitFrame.Square square;
+
+		Framing(View view, Integer[] faces, float[] across, float[] down, float[] depth, PortraitFrame.Square square)
 		{
-			if (m.colours3 != null && m.colours3[f] == -2)
-			{
-				continue;
-			}
-			order[drawable++] = f;
-			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
-			{
-				minX = Math.min(minX, m.x[v]);
-				maxX = Math.max(maxX, m.x[v]);
-				minY = Math.min(minY, m.y[v]);
-				maxY = Math.max(maxY, m.y[v]);
-				minZ = Math.min(minZ, m.z[v]);
-				maxZ = Math.max(maxZ, m.z[v]);
-			}
+			this.view = view;
+			this.faces = faces;
+			this.across = across;
+			this.down = down;
+			this.depth = depth;
+			this.square = square;
 		}
-		if (drawable == 0)
+	}
+
+	/** How this mesh is framed (spec addendum 23), or null when it gets no portrait. */
+	static Framing framing(Mesh m)
+	{
+		double[] e = extents(m);
+		if (e == null)
 		{
 			return null;
 		}
-		Integer[] faces = Arrays.copyOf(order, drawable);
+		List<Integer> drawable = new ArrayList<>();
+		List<Integer> solid = new ArrayList<>();
+		for (int f = 0; f < m.faces; f++)
+		{
+			if (hidden(m, f))
+			{
+				continue;
+			}
+			drawable.add(f);
+			if (alpha(m, f) == 255)
+			{
+				solid.add(f);
+			}
+		}
 		// The view (addenda 19 and 20). From the side the screen's horizontal is the model's z and the depth its x;
 		// from above the screen's vertical is z (the front, smaller z, at the top) and the depth is y.
-		View view = View.of(m.head, maxX - minX, maxY - minY, maxZ - minZ);
+		View view = View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]);
 		float[] across = view == View.SIDE ? m.z : m.x;
 		float[] down = view == View.TOP ? m.z : m.y;
 		float[] depth = view == View.SIDE ? m.x : view == View.TOP ? m.y : m.z;
-		if (view == View.SIDE)
+		PortraitFrame.Outline o = PortraitFrame.outline(across, down, m.a, m.b, m.c, drawable);
+		if (o == null)
 		{
-			minX = minZ;
-			maxX = maxZ;
+			return null;
 		}
-		if (view == View.TOP)
+		PortraitFrame.Outline body = PortraitFrame.outline(across, down, m.a, m.b, m.c, solid);
+		if (body != null && body.area() >= SOLID * o.area())
 		{
-			minY = minZ;
-			maxY = maxZ;
+			o = body;
 		}
-		if (view == View.SIDE)
+		PortraitFrame.Square square;
+		if (view == View.UPRIGHT)
 		{
-			// The front is the smaller-z end (the spike's yaw-0 dumps, docs/probe/portrait.md): crop a square over
-			// the front share of the length, from the top of what is there, where the head is (addendum 22: centred on
-			// the mean height, a tall animal's crop fell between its head and its legs).
-			double side = (maxX - minX) * FRONT;
-			double top = Double.MAX_VALUE;
-			for (int f : faces)
+			square = uprightCrop(m, drawable, across, e);
+		}
+		else if (view == View.SIDE)
+		{
+			square = sideCrop(m, drawable, e);
+		}
+		else
+		{
+			square = PortraitFrame.whole(o);
+		}
+		return new Framing(view, drawable.toArray(new Integer[0]), across, down, depth, square);
+	}
+
+	/** Addendum 21's upright crop, as a square. Task 5 replaces it with {@code PortraitFrame.upright}. */
+	private static PortraitFrame.Square uprightCrop(Mesh m, List<Integer> faces, float[] across, double[] e)
+	{
+		double side = (e[3] - e[2]) * HEAD;
+		double sum = 0;
+		int count = 0;
+		for (int f : faces)
+		{
+			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
 			{
-				for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
+				if (m.y[v] <= e[2] + side)
 				{
-					if (across[v] <= minX + side)
-					{
-						top = Math.min(top, m.y[v]);
-					}
+					sum += across[v];
+					count++;
 				}
 			}
-			if (top == Double.MAX_VALUE)
-			{
-				top = minY;
-			}
-			maxX = minX + side;
-			minY = top;
-			maxY = top + side;
 		}
-		else if (view == View.UPRIGHT)
+		double centre = count == 0 ? (e[0] + e[1]) / 2 : sum / count;
+		return new PortraitFrame.Square(centre - side / 2, e[2], side, false);
+	}
+
+	/** Addendum 22's side crop, as a square. Task 6 replaces it with {@code PortraitFrame.side}. */
+	private static PortraitFrame.Square sideCrop(Mesh m, List<Integer> faces, double[] e)
+	{
+		double side = (e[5] - e[4]) * FRONT;
+		double top = Double.MAX_VALUE;
+		for (int f : faces)
 		{
-			double side = (maxY - minY) * HEAD;
-			double sum = 0;
-			int count = 0;
-			for (int f : faces)
+			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
 			{
-				for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
+				if (m.z[v] <= e[4] + side)
 				{
-					if (m.y[v] <= minY + side)
-					{
-						sum += across[v];
-						count++;
-					}
+					top = Math.min(top, m.y[v]);
 				}
 			}
-			double centre = count == 0 ? (minX + maxX) / 2 : sum / count;
-			minX = centre - side / 2;
-			maxX = centre + side / 2;
-			maxY = minY + side;
 		}
+		return new PortraitFrame.Square(e[4], top == Double.MAX_VALUE ? e[2] : top, side, false);
+	}
+
+	/** The portrait, {@code size} pixels square, or null when the mesh gets none. */
+	static BufferedImage render(Mesh m, int size)
+	{
+		Framing fr = framing(m);
+		if (fr == null)
+		{
+			return null;
+		}
+		Integer[] faces = fr.faces;
+		float[] across = fr.across, down = fr.down, depth = fr.depth;
 		// Far first: the spike's yaw-0 dumps showed every model's front with this order (docs/probe/portrait.md).
 		// From the side the depth is x, from above it is y (smaller y is up, nearer the eye): the same rule along it.
 		Arrays.sort(faces, (p, q) -> Double.compare(
@@ -255,10 +298,9 @@ final class Portrait
 			depth[m.a[p]] + depth[m.b[p]] + depth[m.c[p]]));
 
 		int big = size * SUPERSAMPLE;
-		double span = Math.max(Math.max(maxX - minX, maxY - minY), 1);
-		double scale = (big - 2.0 * SUPERSAMPLE) / span;
-		double offX = (big - (maxX - minX) * scale) / 2 - minX * scale;
-		double offY = (big - (maxY - minY) * scale) / 2 - minY * scale;
+		double scale = (big - 2.0 * SUPERSAMPLE) / Math.max(fr.square.side, 1);
+		double offX = SUPERSAMPLE - fr.square.left * scale;
+		double offY = SUPERSAMPLE - fr.square.top * scale;
 
 		BufferedImage hi = new BufferedImage(big, big, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = hi.createGraphics();
@@ -284,6 +326,12 @@ final class Portrait
 		o.drawImage(hi.getScaledInstance(size, size, Image.SCALE_AREA_AVERAGING), 0, 0, null);
 		o.dispose();
 		return out;
+	}
+
+	/** A face the player never sees: marked -2 by the client, or see-through to {@link #GONE}. */
+	private static boolean hidden(Mesh m, int f)
+	{
+		return m.colours3 != null && m.colours3[f] == -2 || 255 - alpha(m, f) >= GONE;
 	}
 
 	/** A face's opacity, 0 to 255: its transparency turned round (spec addendum 23). */
