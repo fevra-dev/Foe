@@ -117,7 +117,15 @@ public class PortraitTest
 		assertEquals("as tall as long: upright", Portrait.View.UPRIGHT, Portrait.View.of(false, 60, 100, 100));
 		assertEquals("a rat: low and long", Portrait.View.SIDE, Portrait.View.of(false, 60, 40, 400));
 		assertEquals("as long as wide: side", Portrait.View.SIDE, Portrait.View.of(false, 120, 40, 120));
-		assertEquals("a spider: low and wide", Portrait.View.TOP, Portrait.View.of(false, 300, 40, 160));
+		// Spec addendum 23 (G4): TOP only for a flat, square body; every other low body is seen from the side, where its
+		// face is. Measured in build/foe-gallery/index.tsv (width, height, length).
+		assertEquals("low and wide but not square: side", Portrait.View.SIDE, Portrait.View.of(false, 300, 40, 160));
+		assertEquals("spined kraken 15208: top", Portrait.View.TOP, Portrait.View.of(false, 1360, 414, 1292));
+		assertEquals("scorpion 2479: top", Portrait.View.TOP, Portrait.View.of(false, 192, 59, 369));
+		assertEquals("cockatrice 419: side", Portrait.View.SIDE, Portrait.View.of(false, 238, 187, 225));
+		assertEquals("gryphon 14857: side", Portrait.View.SIDE, Portrait.View.of(false, 1244, 419, 798));
+		assertEquals("giant frog 477: side", Portrait.View.SIDE, Portrait.View.of(false, 468, 63, 156));
+		assertEquals("albatross 15224: side", Portrait.View.SIDE, Portrait.View.of(false, 376, 132, 168));
 		// Measured in game 2026-10-10 (client.log, addendum 21): a lesser demon's wings and tail make it 5% longer than
 		// it is tall, and it stands; a hellhound is 73% as tall as it is long, and is on all fours.
 		assertEquals("lesser demon 7247: upright", Portrait.View.UPRIGHT, Portrait.View.of(false, 242, 490, 516));
@@ -134,15 +142,16 @@ public class PortraitTest
 	@Test
 	public void aCreatureWiderThanItIsLongIsSeenWholeFromAbove()
 	{
-		// A spider lying flat in the x-z plane (no height at all, so no front or side view can show it): a red body,
-		// x and z from -30 to 30, and blue legs reaching out to x -150 and 150. From above it is drawn whole.
+		// A spider in the x-z plane: a red body, x and z from -30 to 30, and blue legs reaching out to x and z -130 to
+		// 150. From above it is drawn whole. The body is 2 high and the whole 260 long (spec revision G5): a model with
+		// no height gets no portrait, and one much wider than long is seen from the side.
 		Portrait.Mesh spider = new Portrait.Mesh(
 			new float[]{-30, 30, 30, -30, -150, -30, -30, -150, 30, 150, 150, 30},
-			new float[12],
-			new float[]{-30, -30, 30, 30, -10, -10, 10, 10, -10, -10, 10, 10},
+			new float[]{-2, -2, -2, -2, 0, 0, 0, 0, 0, 0, 0, 0},
+			new float[]{-130, -130, 130, 130, -10, -10, 10, 10, -10, -10, 10, 10},
 			new int[]{0, 0, 4, 4, 8, 8}, new int[]{1, 2, 5, 6, 9, 10}, new int[]{2, 3, 6, 7, 10, 11},
 			new int[]{RED, RED, BLUE, BLUE, BLUE, BLUE}, new int[]{-1, -1, -1, -1, -1, -1}, null, 6, false);
-		assertEquals("precondition", Portrait.View.TOP, Portrait.View.of(false, 300, 0, 60));
+		assertEquals("precondition", Portrait.View.TOP, Portrait.View.of(false, 300, 2, 260));
 		BufferedImage img = Portrait.render(spider, 60);
 		assertNotNull(img);
 		int centre = img.getRGB(30, 30);
@@ -150,6 +159,17 @@ public class PortraitTest
 		int left = img.getRGB(4, 30), right = img.getRGB(55, 30);
 		assertTrue("a leg reaches the left edge: " + Integer.toHexString(left), (left >>> 24) == 255 && (left & 255) > 150);
 		assertTrue("and the right: " + Integer.toHexString(right), (right >>> 24) == 255 && (right & 255) > 150);
+	}
+
+	/** Spec addendum 23: a model with no height (a ground shadow, a hidden decal) gets no portrait. */
+	@Test
+	public void aFlatModelGetsNoPortrait()
+	{
+		Portrait.Mesh shadow = new Portrait.Mesh(new float[]{-50, 50, 50, -50}, new float[4],
+			new float[]{-50, -50, 50, 50}, new int[]{0, 0}, new int[]{1, 2}, new int[]{2, 3}, new int[]{RED, RED},
+			new int[]{-1, -1}, null, 2, false);
+		assertNull(Portrait.render(shadow, 32));
+		assertTrue(Portrait.describe(shadow), Portrait.describe(shadow).startsWith("flat"));
 	}
 
 	/**

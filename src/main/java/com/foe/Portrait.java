@@ -36,6 +36,14 @@ final class Portrait
 	 */
 	static final double COMPACT = 1.25;
 	/**
+	 * Spec addendum 23 (G4): a low body is seen from above only when it is flat (height under this share of its
+	 * width): spiders 0.16 to 0.24, krakens 0.21 to 0.30, and 0.32 keeps the spined kraken (0.304). Birds, gryphons,
+	 * frogs and cockatrices (0.13 to 0.79) fail this or SQUARE, and go to the side, where their face is.
+	 */
+	static final double FLAT = 0.32;
+	/** ...and square (length at least this share of its width): legs spread all round, not wings or a long body. */
+	static final double SQUARE = 0.85;
+	/**
 	 * A face at least this see-through is hidden, like one marked -2. Over the saved gallery, 254 marks an invisible
 	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns) and everything meant to be seen is 240 or less.
 	 */
@@ -101,10 +109,10 @@ final class Portrait
 		WHOLE,
 		/** A body at least as tall as it is long: from the front, cropped to the top (its head). */
 		UPRIGHT,
-		/** Low (height under {@link #LOW} of its length), at least as long as wide (rat, frog, hellhound): from the
-		 * side, cropped to the front (its head). */
+		/** Every other low body (height under {@link #LOW} of its length: rat, frog, bird, dragon): from the side,
+		 * cropped to the front (its head). */
 		SIDE,
-		/** Low, and wider than it is long (a spider, its legs spread): from above, whole. */
+		/** Low, {@link #FLAT} and {@link #SQUARE} (a spider, a scorpion, a kraken): from above, whole. */
 		TOP;
 
 		static View of(boolean head, double width, double height, double length)
@@ -123,7 +131,7 @@ final class Portrait
 			{
 				return UPRIGHT;
 			}
-			return length >= width ? SIDE : TOP;
+			return height < FLAT * width && length >= SQUARE * width ? TOP : SIDE;
 		}
 	}
 
@@ -138,6 +146,10 @@ final class Portrait
 		if (e == null)
 		{
 			return "no drawable face";
+		}
+		if (e[3] - e[2] <= 0)
+		{
+			return "flat (width " + Math.round(e[1] - e[0]) + ", height 0, length " + Math.round(e[5] - e[4]) + ")";
 		}
 		return View.of(m.head, e[1] - e[0], e[3] - e[2], e[5] - e[4]) + " (width " + Math.round(e[1] - e[0])
 			+ ", height " + Math.round(e[3] - e[2]) + ", length " + Math.round(e[5] - e[4]) + ")";
@@ -192,9 +204,9 @@ final class Portrait
 	static Framing framing(Mesh m)
 	{
 		double[] e = extents(m);
-		if (e == null)
+		if (e == null || e[3] - e[2] <= 0)
 		{
-			return null;
+			return null; // nothing drawn, or a ground decal with no height (the Shadow, the Suspicious water)
 		}
 		List<Integer> drawable = new ArrayList<>();
 		List<Integer> solid = new ArrayList<>();

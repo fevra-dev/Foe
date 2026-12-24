@@ -251,7 +251,7 @@ public class PortraitGalleryTest
 			{100f, 110f, 120f, false, Portrait.View.WHOLE}, // compact
 			{80f, 300f, 90f, false, Portrait.View.UPRIGHT}, // tall
 			{60f, 100f, 400f, false, Portrait.View.SIDE}, // low and long
-			{400f, 100f, 300f, false, Portrait.View.TOP}})  // low and wide
+			{400f, 100f, 360f, false, Portrait.View.TOP}})  // flat and square
 		{
 			Portrait.Mesh m = box((Float) c[0], (Float) c[1], (Float) c[2], (Boolean) c[3]);
 			PortraitGallery.Shape s = PortraitGallery.parseDescribe(Portrait.describe(m));
