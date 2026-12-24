@@ -289,9 +289,13 @@ this branch. It runs once per monster, on the worker.
 ### Still wrong, by id (2026-12-24, judged by eye on the offline sheets)
 
 - **Worse than before this pass:** K'ril Tsutsaroth 3129 (his blade crosses the centre line), Doom of Mokhaiotl 14707,
-  Cave kraken 492, Sea Troll Queen 4315, Bat 2827 (too close), Dusk 7849 and the flying Kalphite Queen 965.
+  Cave kraken 492, Sea Troll Queen 4315, Bat 2827 (too close), Dusk 7849 and the flying Kalphite Queen 965,
+  Newtroost 3605 and Evil Chicken 1870 (the body, not the head), Jal-MejRah 7692, Large mosquito 6272 and
+  Killerwatt 470 (too close).
+- **Made worse by G14 itself:** Commander Zilyana 2205 and the Drakes 8613/10401 count as `HEADLESS`, so their
+  see-through parts frame them again: Zilyana's face is cut at the top, and the Drakes are ribbons as they were before.
 - **Still not a face:** Hobgoblin Champion 3354 (blades over his head), Narwhal 15202 (the tusk), Fire elemental 1365
   (only sparks when unposed), Mutated and Warped Tortoise 12465/12490, Colossal Hydra 10402, Dawn 7850, the Hunllefs
   9021/9035, Confusion beast 1067, Kurask 410, Brawler 1734, Sanguidae 16223, Pit Scorpion 3026, Barrelchest 600.
-- **Too close, or cut:** Bird 5240, Giant frog 477, Shark 1830, Commander Zilyana 2205 (her hair).
+- **Too close, or cut:** Bird 5240, Giant frog 477, Shark 1830.
 - **Out of scope, unchanged in kind:** the unposed "ribbon" bosses (cause 6).
