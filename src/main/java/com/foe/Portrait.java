@@ -41,13 +41,15 @@ final class Portrait
 	 * and only a spear, a club or a tail made it long.
 	 */
 	static final double STANDS = 1.25;
+	/** The centre line's half thickness, as a share of the body's half width: a snout is on it, a held blade is not. */
+	static final double CENTRE = 0.1;
 	/** A low body is broad, and its legs are counted, when its height is under this share of its width. */
 	static final double BROAD = 0.7;
 	/**
 	 * Legs out to the sides: a line along the body crosses at least this many of them, on average, seen from above.
 	 * Over the saved gallery, kalphites, crabs, araxytes and spiders 2.2 to 3.2; birds, wyverns and frogs 1.0 to 1.9.
 	 */
-	static final double LEGS = 2.1;
+	static final double LEGS = 2.0;
 	/**
 	 * A face at least this see-through is hidden, like one marked -2. Over the saved gallery, 254 marks an invisible
 	 * box (the Moons, Vardorvis, the Wardens, the skeletal wyverns) and everything meant to be seen is 240 or less.
@@ -145,8 +147,8 @@ final class Portrait
 	}
 
 	/**
-	 * The view for this model. A low body that stands {@link #STANDS} times as tall as it is long where it is thick is
-	 * upright after all: a tribesman's spear, held forward, made it long (spec revision G11). A low, broad one with
+	 * The view for this model. A low body that stands {@link #STANDS} times as tall as it is long where it is thick, on its
+	 * centre line, is upright after all: a tribesman's spear, held forward, made it long (spec revision G11). A low, broad one with
 	 * {@link #LEGS} out to its sides is seen from above: from the side it is a tangle of forelegs (G12).
 	 */
 	private static View view(Mesh m, double[] e)
@@ -157,17 +159,51 @@ final class Portrait
 			return view;
 		}
 		List<Integer> faces = drawable(m);
-		PortraitFrame.Outline side = PortraitFrame.outline(m.z, m.y, m.a, m.b, m.c, faces);
-		if (side != null && e[3] - e[2] >= STANDS * PortraitFrame.bodyLength(side))
-		{
-			return View.UPRIGHT;
-		}
-		if (view == View.SIDE && e[3] - e[2] < BROAD * (e[1] - e[0]))
+		if (e[3] - e[2] < BROAD * (e[1] - e[0]))
 		{
 			PortraitFrame.Outline above = PortraitFrame.outline(m.x, m.z, m.a, m.b, m.c, faces);
-			return above != null && PortraitFrame.stretches(above) >= LEGS ? View.TOP : view;
+			if (above != null && PortraitFrame.stretches(above) >= LEGS)
+			{
+				return View.TOP;
+			}
 		}
-		return view;
+		PortraitFrame.Outline side = PortraitFrame.outline(m.z, m.y, m.a, m.b, m.c, central(m, faces));
+		return side != null && e[3] - e[2] >= STANDS * PortraitFrame.bodyLength(side) ? View.UPRIGHT : view;
+	}
+
+	/** The faces that reach the centre line: x 0, to within {@link #CENTRE} of the half width. */
+	private static List<Integer> central(Mesh m, List<Integer> faces)
+	{
+		double half = 0;
+		for (int f : faces)
+		{
+			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
+			{
+				half = Math.max(half, Math.abs(m.x[v]));
+			}
+		}
+		List<Integer> in = new ArrayList<>();
+		for (int f : faces)
+		{
+			double low = Math.min(m.x[m.a[f]], Math.min(m.x[m.b[f]], m.x[m.c[f]]));
+			double high = Math.max(m.x[m.a[f]], Math.max(m.x[m.b[f]], m.x[m.c[f]]));
+			if (low <= CENTRE * half && high >= -CENTRE * half)
+			{
+				in.add(f);
+			}
+		}
+		return in;
+	}
+
+	/** The smallest z of these faces: where they begin, from the front. */
+	private static double front(Mesh m, List<Integer> faces)
+	{
+		double front = Double.POSITIVE_INFINITY;
+		for (int f : faces)
+		{
+			front = Math.min(front, Math.min(m.z[m.a[f]], Math.min(m.z[m.b[f]], m.z[m.c[f]])));
+		}
+		return front;
 	}
 
 	/** The faces the player can see. */
@@ -285,7 +321,7 @@ final class Portrait
 		}
 		else if (view == View.SIDE)
 		{
-			square = PortraitFrame.side(o);
+			square = PortraitFrame.side(o, front(m, central(m, drawable)));
 		}
 		else
 		{

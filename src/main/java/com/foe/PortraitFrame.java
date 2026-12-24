@@ -36,7 +36,7 @@ final class PortraitFrame
 	/** Seen from the side, the square is at least this share of the body's depth: a snout tapers to a point. */
 	static final double LONG_MIN = 1.1;
 	/** ...and a thin body's (a snake, a small bird) this share of its length, but no more than THIN_DEPTH depths. */
-	static final double THIN_LENGTH = 0.2, THIN_DEPTH = 3;
+	static final double THIN_LENGTH = 0.3, THIN_DEPTH = 3;
 	/** The front share of a side square whose highest point is the head's top: the brow, behind a low snout. */
 	static final double BROW = 0.5;
 
@@ -228,12 +228,18 @@ final class PortraitFrame
 	 * A body seen from the side, the front on the left (spec section 4): each column's run is its tallest filled
 	 * stretch; the head starts at the first column from the front whose run is HEAD_MIN of the median run, so a spear
 	 * or lance held forward (thin) is skipped. The square starts just ahead of it, so the room goes to the head, and its
-	 * top is the brow's; a wing over the brow lifts it at most half a square above the snout.
+	 * top is the brow's; a wing over the brow lifts it at most half a square above the snout. Nothing ahead of from, where
+	 * the body's centre line begins, is the head: it is a blade or a foreleg at one side (revision G13).
 	 */
-	static Square side(Outline o)
+	static Square side(Outline o, double from)
 	{
 		int[] tops = new int[o.cols];
 		int[] runs = columnRuns(o, tops);
+		int start = (int) Math.max(0, Math.floor((from - o.minX) / o.cell));
+		if (start < o.cols && Arrays.stream(runs, start, o.cols).anyMatch(r -> r > 0))
+		{
+			Arrays.fill(runs, 0, start, 0);
+		}
 		int front = headStart(runs);
 		List<Integer> sizes = new ArrayList<>();
 		for (int c : band(runs, front))

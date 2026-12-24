@@ -585,7 +585,7 @@ public class PortraitTest
 		List<float[]> v = new ArrayList<>();
 		List<int[]> f = new ArrayList<>();
 		List<Integer> col = new ArrayList<>();
-		sideRect(v, f, col, -100, -100, 300, 0, BLUE);
+		sideRect(v, f, col, -100, -100, 60, 0, BLUE);
 		int i = v.size(); // a snout from the full height at z -100 to a point at z -260
 		v.add(new float[]{0, -100, -100});
 		v.add(new float[]{0, 0, -100});
@@ -695,6 +695,73 @@ public class PortraitTest
 		sideRect(v, f, col, -110, -12, -100, -8, RED);
 		assertEquals("a fifth of the length", 210 * PortraitFrame.THIN_LENGTH, Portrait.framing(mesh(v, f, col)).square.side,
 			5);
+	}
+
+	/**
+	 * The saved gallery (spec revision G13): K'ril, Bree and the Justiciar hold a blade forward at one side, too thick
+	 * for HEAD_MIN to skip, and it was framed as the head. A head is on the centre line; this blade is 150 off it.
+	 */
+	@Test
+	public void aThickBladeHeldToOneSideIsNotTheHead()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -100, -100, 300, 0, BLUE);
+		sideRect(v, f, col, -200, -150, -100, -60, RED);
+		int blade = v.size();
+		sideRect(v, f, col, -500, -100, -150, -50, BLUE);
+		for (int i = blade; i < v.size(); i++)
+		{
+			v.get(i)[0] = 150;
+		}
+		Portrait.Mesh m = mesh(v, f, col);
+		assertTrue("precondition", Portrait.describe(m).startsWith("SIDE"));
+		PortraitFrame.Square s = Portrait.framing(m).square;
+		assertEquals("just ahead of the head, not of the blade", -200 - s.side * PortraitFrame.MARGIN, s.left, 8);
+	}
+
+	/** The same revision: an aviansie's weapon is as thick as a limb, so only its place, at one side, tells it apart. */
+	@Test
+	public void aStandingBodyWithAThickWeaponAtItsSideIsSeenFromTheFront()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -40, -200, 40, 0, BLUE);
+		int weapon = v.size();
+		sideRect(v, f, col, -260, -140, 0, -60, BLUE);
+		for (int i = weapon; i < v.size(); i++)
+		{
+			v.get(i)[0] = 90;
+		}
+		String said = Portrait.describe(mesh(v, f, col));
+		assertTrue(said, said.startsWith("UPRIGHT"));
+	}
+
+	/** The same revision: the Kalphite Worker's thick part is short, so it "stood", and was seen from the front. */
+	@Test
+	public void aShortLeggedBodyIsStillSeenFromAbove()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		sideRect(v, f, col, -50, -160, 50, 0, RED);
+		sideRect(v, f, col, -200, -84, -50, -76, RED); // a feeler
+		for (float z : new float[]{-45, -10, 25})
+		{
+			int i = v.size();
+			v.add(new float[]{-200, -10, z});
+			v.add(new float[]{200, -10, z});
+			v.add(new float[]{200, -10, z + 15});
+			v.add(new float[]{-200, -10, z + 15});
+			f.add(new int[]{i, i + 1, i + 2});
+			f.add(new int[]{i, i + 2, i + 3});
+			col.add(BLUE);
+			col.add(BLUE);
+		}
+		String said = Portrait.describe(mesh(v, f, col));
+		assertTrue(said, said.startsWith("TOP"));
 	}
 
 	@Test

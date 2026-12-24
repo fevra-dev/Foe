@@ -247,13 +247,20 @@ rather than argued. They supersede the sections above where they differ.
   2.2 to 3.2 separate stretches on average for them, and 1.0 to 1.9 for birds, wyverns and frogs (`LEGS = 2.1`,
   counted when the height is under 0.7 of the width, `BROAD`).
 
+- **G13: a head is on the centre line.** (Same day, after G12.)
+  - *Measured.* In the front tenth, the mean distance from x 0 over the half width is 0.82 for K'ril, 0.72 for the
+    Justiciar and 0.78 for Bree, whose blades are at one side, against 0.01 to 0.25 for dragons, birds and wyverns.
+  - *Rule.* "Central" faces reach x 0 to within a tenth of the half width (`CENTRE = 0.1`). SIDE ignores everything
+    ahead of the first central face, and G11's `bodyLength` is measured on the central faces only. Every aviansie,
+    the Spiritual three, the Justiciar and Kinetic Katara moved to UPRIGHT, facing the viewer.
+  - *With it.* Legs (G12) are counted before G11, so the Kalphite Worker is seen from above again, and
+    `LEGS = 2.0` takes in The Whisperer. `THIN_LENGTH` is 0.3: vultures, rats and gryphons get their eyes in.
+
 ### Still wrong, by id (2026-12-24, judged by eye on the offline sheets)
 
-- **Worse than before:** K'ril Tsutsaroth 3129 (his sword tip), Kalphite Worker 955 (from the front), The Whisperer
-  12204, The Mimic 7979 and Cave kraken 492.
-- **Still not a face:** Justiciar Zachariah 5977, Bree 2208 (a weapon held forward to one side), Hobgoblin Champion
-  3354 (blades over his head), Narwhal 15202 (the tusk), Fire elemental 1365 (it is only sparks when unposed).
-- **Too close:** Vulture 1267, Bird 5240, Giant frog 477.
-- **Next idea, not tried:** frame SIDE from the faces near the centre line only. A head is on it; a sword, a wing or
-  a foreleg is not. The measure (front tenth, mean distance from the centre over the half width) reads 0.82 for K'ril,
-  0.72 for the Justiciar and 0.78 for Bree, against 0.01 to 0.25 for dragons, birds and wyverns.
+- **Worse than before this pass:** K'ril Tsutsaroth 3129 (his blade crosses the centre line), The Mimic 7979, Doom of
+  Mokhaiotl 14707, Cave kraken 492 and Sea Troll Queen 4315.
+- **Still not a face:** Hobgoblin Champion 3354 (blades over his head), Narwhal 15202 (the tusk), Fire elemental 1365
+  (only sparks when unposed), Mutated and Warped Tortoise 12465/12490, Colossal Hydra 10402, Dawn 7850, Dusk 7849,
+  the Hunllefs 9021/9035, Confusion beast 1067, Kurask 410, Brawler 1734, Sanguidae 16223, Pit Scorpion 3026.
+- **Too close:** Bird 5240, Giant frog 477, Shark 1830.
