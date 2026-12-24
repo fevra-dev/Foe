@@ -1,6 +1,8 @@
 package com.foe;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -20,6 +22,79 @@ public class PortraitTest
 			new int[]{colours3, colours3}, null, 2, head);
 	}
 
+	/** Adds an axis-aligned rectangle in the x-y plane (z 0) as two triangles. */
+	private static void rect(List<float[]> v, List<int[]> f, List<Integer> colours,
+		float x0, float y0, float x1, float y1, int colour)
+	{
+		int i = v.size();
+		v.add(new float[]{x0, y0, 0});
+		v.add(new float[]{x1, y0, 0});
+		v.add(new float[]{x1, y1, 0});
+		v.add(new float[]{x0, y1, 0});
+		f.add(new int[]{i, i + 1, i + 2});
+		f.add(new int[]{i, i + 2, i + 3});
+		colours.add(colour);
+		colours.add(colour);
+	}
+
+	/** Adds a triangle in the x-y plane (z 0). */
+	private static void tri(List<float[]> v, List<int[]> f, List<Integer> colours,
+		float[] p, float[] q, float[] r, int colour)
+	{
+		int i = v.size();
+		v.add(new float[]{p[0], p[1], 0});
+		v.add(new float[]{q[0], q[1], 0});
+		v.add(new float[]{r[0], r[1], 0});
+		f.add(new int[]{i, i + 1, i + 2});
+		colours.add(colour);
+	}
+
+	private static Portrait.Mesh mesh(List<float[]> v, List<int[]> f,
+		List<Integer> colours)
+	{
+		int n = v.size(), m = f.size();
+		float[] x = new float[n], y = new float[n], z = new float[n];
+		for (int i = 0; i < n; i++)
+		{
+			x[i] = v.get(i)[0];
+			y[i] = v.get(i)[1];
+			z[i] = v.get(i)[2];
+		}
+		int[] a = new int[m], b = new int[m], c = new int[m], col = new int[m], c3 = new int[m];
+		for (int i = 0; i < m; i++)
+		{
+			a[i] = f.get(i)[0];
+			b[i] = f.get(i)[1];
+			c[i] = f.get(i)[2];
+			col[i] = colours.get(i);
+			c3[i] = -1;
+		}
+		return new Portrait.Mesh(x, y, z, a, b, c, col, c3, null, m, false);
+	}
+
+	/** Pixels of the portrait that are solid and red (the head, in these tests). */
+	private static int redPixels(BufferedImage img)
+	{
+		int n = 0;
+		for (int y = 0; y < img.getHeight(); y++)
+		{
+			for (int x = 0; x < img.getWidth(); x++)
+			{
+				int c = img.getRGB(x, y);
+				if ((c >>> 24) >= 128 && (c >> 16 & 255) > 150 && (c & 255) < 100)
+				{
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	private static boolean red(int c)
+	{
+		return (c >>> 24) >= 128 && (c >> 16 & 255) > 150 && (c & 255) < 100;
+	}
+
 	@Test
 	public void aHeadIsFittedWholeInTheFaceColour()
 	{
@@ -31,31 +106,13 @@ public class PortraitTest
 		assertTrue("red dominates: " + Integer.toHexString(centre), (centre >> 16 & 255) > 150 && (centre >> 8 & 255) < 80);
 	}
 
-	/**
-	 * Addendum 21 (operator, in game): a black demon's wingtips rise above its head, and a crop of the top 30% cut
-	 * its jaw off. The upright crop now reaches past a third of the height: red over the top third here, blue below,
-	 * and the crop's bottom rows show the blue.
-	 */
 	@Test
-	public void anUprightCropReachesPastAThirdOfTheHeight()
+	public void aPlainBodyIsFramedHeadAndShouldersFromTheTop()
 	{
+		// 100 wide, 400 tall: red to y -180, blue below. The head is as wide as the body, so the frame is a 220 square
+		// (spec addendum 23: 2.2 heads) from y -422 to -202: only red, red to the bottom edge, clear beyond the sides.
 		Portrait.Mesh body = new Portrait.Mesh(new float[]{-50, 50, 50, -50, 50, -50},
-			new float[]{-300, -300, -200, -200, 0, 0}, new float[6],
-			new int[]{0, 0, 3, 3}, new int[]{1, 2, 2, 4}, new int[]{2, 3, 4, 5},
-			new int[]{RED, RED, BLUE, BLUE}, new int[]{-1, -1, -1, -1}, null, 4, false);
-		BufferedImage img = Portrait.render(body, 60);
-		assertNotNull(img);
-		int c = img.getRGB(30, 58);
-		assertTrue("blue at the bottom of the crop: " + Integer.toHexString(c), (c >>> 24) == 255 && (c & 255) > 150);
-	}
-
-	@Test
-	public void aBodyIsCroppedToASquareOverItsTopThirtyPercent()
-	{
-		// 100 wide, 400 tall: red on the top half, blue below. The crop is a 120 square from the top, centred on
-		// the body: only red, red down to the bottom edge, and clear beyond the body's sides.
-		Portrait.Mesh body = new Portrait.Mesh(new float[]{-50, 50, 50, -50, 50, -50},
-			new float[]{-400, -400, -200, -200, 0, 0}, new float[6],
+			new float[]{-400, -400, -180, -180, 0, 0}, new float[6],
 			new int[]{0, 0, 3, 3}, new int[]{1, 2, 2, 4}, new int[]{2, 3, 4, 5},
 			new int[]{RED, RED, BLUE, BLUE}, new int[]{-1, -1, -1, -1}, null, 4, false);
 		BufferedImage img = Portrait.render(body, 60);
@@ -373,6 +430,58 @@ public class PortraitTest
 			new byte[]{(byte) 200, (byte) 200}, 2, true);
 		assertNotNull(Portrait.framing(m));
 		assertEquals(100, Portrait.framing(m).square.side, 4);
+	}
+
+	/** Operator's gallery: pyrefiends, antelopes and unicorns showed only horns. A tall thin horn is not the head. */
+	@Test
+	public void aHornDoesNotSetTheTop()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -50, -300, 50, 0, BLUE);                                  // torso
+		rect(v, f, col, -40, -380, 40, -300, RED);                                // head
+		tri(v, f, col, new float[]{-3, -380}, new float[]{3, -380}, new float[]{0, -560}, BLUE); // horn
+		Portrait.Mesh m = mesh(v, f, col);
+		BufferedImage img = Portrait.render(m, 60);
+		assertTrue("the head is near the top, under a small margin", red(img.getRGB(30, 8)));
+		assertTrue("and fills the frame well: " + redPixels(img), redPixels(img) > 600);
+	}
+
+	/** Operator: winged demons sat low with empty space above. Wingtips rising over the head don't set the top. */
+	@Test
+	public void wingtipsDoNotSetTheTop()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -50, -300, 50, 0, BLUE);                                  // torso
+		rect(v, f, col, -25, -380, 25, -300, RED);                                // head
+		tri(v, f, col, new float[]{-50, -300}, new float[]{-50, -250}, new float[]{-200, -460}, BLUE); // left wing
+		tri(v, f, col, new float[]{50, -300}, new float[]{50, -250}, new float[]{200, -460}, BLUE);    // right wing
+		BufferedImage img = Portrait.render(mesh(v, f, col), 60);
+		assertTrue("the head is near the top, not under the wingtips", red(img.getRGB(30, 8)));
+		assertTrue("and close: " + redPixels(img), redPixels(img) > 600);
+	}
+
+	/** Operator: Zalcano, Hespori, Eldric: sparks around the body shrank it. Far dots don't move the frame. */
+	@Test
+	public void farDotsDoNotMoveTheUprightFrame()
+	{
+		List<float[]> v = new ArrayList<>();
+		List<int[]> f = new ArrayList<>();
+		List<Integer> col = new ArrayList<>();
+		rect(v, f, col, -50, -300, 50, 0, BLUE);
+		rect(v, f, col, -40, -380, 40, -300, RED);
+		PortraitFrame.Square bare = Portrait.framing(mesh(v, f, col)).square;
+		for (float[] d : new float[][]{{-300, -700}, {300, -700}, {-300, 300}, {300, 300}})
+		{
+			rect(v, f, col, d[0], d[1], d[0] + 4, d[1] + 4, BLUE);
+		}
+		PortraitFrame.Square dotted = Portrait.framing(mesh(v, f, col)).square;
+		assertEquals("side within 15%", bare.side, dotted.side, bare.side * 0.15);
+		assertEquals("top within 15 units", bare.top, dotted.top, 15);
+		assertEquals("centre within 15 units", bare.left + bare.side / 2, dotted.left + dotted.side / 2, 15);
 	}
 
 	@Test

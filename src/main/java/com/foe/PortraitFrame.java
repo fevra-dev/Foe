@@ -5,6 +5,8 @@ import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -18,6 +20,12 @@ final class PortraitFrame
 	static final int GRID = 128;
 	/** The share of the outline's filled cells cut from each side when bounding it: a few stray dots move nothing. */
 	static final double TRIM = 0.01;
+	/** A row is head, not horn or spike, once its central run is this share of the median run (spec section 4). */
+	static final double HEAD_MIN = 0.2;
+	/** Head and shoulders: the square is this many times the head's size across. */
+	static final double SHOULDERS = 2.2;
+	/** Space over the head, as a share of the square. */
+	static final double MARGIN = 0.1;
 
 	/** A square, in the view's projected model units. */
 	static final class Square
@@ -155,6 +163,140 @@ final class PortraitFrame
 		double[] t = trimmed(o);
 		double side = Math.max(t[2] - t[0], t[3] - t[1]);
 		return new Square((t[0] + t[2] - side) / 2, (t[1] + t[3] - side) / 2, side, false);
+	}
+
+	/**
+	 * An upright body (spec section 4, revisions G1 and G3): its centre line is the median column of the filled
+	 * cells; each row's run is the filled stretch across that line; the head starts at the first row whose run is
+	 * HEAD_MIN of the median run, so a horn or spike above it (thin) and wingtips (off the line) are skipped.
+	 */
+	static Square upright(Outline o)
+	{
+		int c0 = medianColumn(o);
+		int[] runs = new int[o.rows];
+		double[] mids = new double[o.rows];
+		for (int r = 0; r < o.rows; r++)
+		{
+			if (!o.filled[r][c0])
+			{
+				continue;
+			}
+			int left = c0;
+			int right = c0;
+			while (left > 0 && o.filled[r][left - 1])
+			{
+				left--;
+			}
+			while (right < o.cols - 1 && o.filled[r][right + 1])
+			{
+				right++;
+			}
+			runs[r] = right - left + 1;
+			mids[r] = (left + right + 1) / 2.0;
+		}
+		int top = headStart(runs);
+		List<Integer> band = band(runs, top);
+		double centre = 0;
+		List<Integer> sizes = new ArrayList<>();
+		for (int r : band)
+		{
+			centre += mids[r];
+			sizes.add(runs[r]);
+		}
+		return around(o, o.x(centre / band.size()), o.y(top), median(sizes) * o.cell);
+	}
+
+	/**
+	 * The column at which the running count of filled cells reaches half: the body's centre line (G3: the median,
+	 * so a shield on one side does not pull it off the head). It always holds a filled cell: the count rises there.
+	 */
+	static int medianColumn(Outline o)
+	{
+		int sum = 0;
+		for (int c = 0; c < o.cols; c++)
+		{
+			for (int r = 0; r < o.rows; r++)
+			{
+				if (o.filled[r][c])
+				{
+					sum++;
+				}
+			}
+			if (2 * sum >= o.count)
+			{
+				return c;
+			}
+		}
+		return o.cols - 1;
+	}
+
+	/**
+	 * The first index whose run is at least HEAD_MIN of the median non-zero run. A non-empty outline always has one
+	 * (the median run passes its own threshold; spec revision G7), so there is no not-found case.
+	 */
+	static int headStart(int[] runs)
+	{
+		List<Integer> nonzero = new ArrayList<>();
+		for (int r : runs)
+		{
+			if (r > 0)
+			{
+				nonzero.add(r);
+			}
+		}
+		double min = HEAD_MIN * median(nonzero);
+		int i = 0;
+		while (runs[i] == 0 || runs[i] < min)
+		{
+			i++;
+		}
+		return i;
+	}
+
+	/**
+	 * The head's band (revision G1): the non-empty runs from start on, one step at a time, stopping once the band is
+	 * as long as the median run in it, so a head about as tall as it is wide stops at the neck, before the shoulders
+	 * and a demon's wings.
+	 */
+	static List<Integer> band(int[] runs, int start)
+	{
+		List<Integer> in = new ArrayList<>();
+		List<Integer> sizes = new ArrayList<>();
+		for (int i = start; i < runs.length; i++)
+		{
+			if (runs[i] > 0)
+			{
+				in.add(i);
+				sizes.add(runs[i]);
+			}
+			if (i - start + 1 >= median(sizes))
+			{
+				break;
+			}
+		}
+		return in;
+	}
+
+	/** Head and shoulders: SHOULDERS times the head, centred across on it, MARGIN of it above the head's top. */
+	private static Square around(Outline o, double centre, double top, double head)
+	{
+		double[] t = trimmed(o);
+		double most = Math.max(t[2] - t[0], t[3] - t[1]);
+		double side = SHOULDERS * head;
+		boolean clamped = side > most;
+		if (clamped)
+		{
+			side = most;
+		}
+		return new Square(centre - side / 2, top - MARGIN * side, side, clamped);
+	}
+
+	/** The upper median of a non-empty list. */
+	private static int median(List<Integer> values)
+	{
+		List<Integer> sorted = new ArrayList<>(values);
+		Collections.sort(sorted);
+		return sorted.get(sorted.size() / 2);
 	}
 
 	/** The first index at which the running total passes cut. */

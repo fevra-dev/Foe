@@ -17,11 +17,6 @@ import java.util.List;
  */
 final class Portrait
 {
-	/**
-	 * An upright body is cropped to a square over this share of its height, from the top: the head. 0.35, not 0.3, so
-	 * a black demon's head still fits below the wingtips that rise over it (addendum 21).
-	 */
-	static final double HEAD = 0.35;
 	/** A body on all fours is seen from the side and cropped to a square over this share of its length, from the front. */
 	static final double FRONT = 0.3;
 	/**
@@ -107,7 +102,7 @@ final class Portrait
 		CHATHEAD,
 		/** A compact body, no side much longer than another (a rock crab): from the front, whole. */
 		WHOLE,
-		/** A body at least as tall as it is long: from the front, cropped to the top (its head). */
+		/** A body at least as tall as it is long: from the front, framed on its head. */
 		UPRIGHT,
 		/** Every other low body (height under {@link #LOW} of its length: rat, frog, bird, dragon): from the side,
 		 * cropped to the front (its head). */
@@ -241,7 +236,7 @@ final class Portrait
 		PortraitFrame.Square square;
 		if (view == View.UPRIGHT)
 		{
-			square = uprightCrop(m, drawable, across, e);
+			square = PortraitFrame.upright(o);
 		}
 		else if (view == View.SIDE)
 		{
@@ -252,27 +247,6 @@ final class Portrait
 			square = PortraitFrame.whole(o);
 		}
 		return new Framing(view, drawable.toArray(new Integer[0]), across, down, depth, square);
-	}
-
-	/** Addendum 21's upright crop, as a square. Task 5 replaces it with {@code PortraitFrame.upright}. */
-	private static PortraitFrame.Square uprightCrop(Mesh m, List<Integer> faces, float[] across, double[] e)
-	{
-		double side = (e[3] - e[2]) * HEAD;
-		double sum = 0;
-		int count = 0;
-		for (int f : faces)
-		{
-			for (int v : new int[]{m.a[f], m.b[f], m.c[f]})
-			{
-				if (m.y[v] <= e[2] + side)
-				{
-					sum += across[v];
-					count++;
-				}
-			}
-		}
-		double centre = count == 0 ? (e[0] + e[1]) / 2 : sum / count;
-		return new PortraitFrame.Square(centre - side / 2, e[2], side, false);
 	}
 
 	/** Addendum 22's side crop, as a square. Task 6 replaces it with {@code PortraitFrame.side}. */
